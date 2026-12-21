@@ -15,6 +15,7 @@ export const NOTFAELLE = {
 const REIHENFOLGE = ['leck', 'mikroben', 'besuch', 'steinschlag', 'kurzschluss'];
 const ERSTER_NACH_S = 95;
 const PAUSE_S = 120;
+const EILE = 4; // so viel schneller wird die Reparatur fertig, wenn ein anderer Notfall gewählt wird
 const WARNUNG_S = 3;
 const GROSS = 1.5; // draußen etwas größer, damit man ihn auch von weitem sieht
 const TUER = new THREE.Vector3(5.7, -0.5, 1.9); // vor der Kabine, im Maß des Hauptschiffs
@@ -24,6 +25,7 @@ const weich = (x) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
 };
+const umkehr = (y) => 0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, y))) / 3); // weich rückwärts
 
 function scheinBild() {
   if (typeof document === 'undefined') return null;
@@ -98,9 +100,11 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
   const mikroben = erstelleMikroben(gruppe, befall);
   const fang = new THREE.Vector3();
 
-  let lauf = null; // { art, raumId, phase, zeit, flug }
+  let lauf = null; // { art, raumId, phase, zeit, flug, ende } – ende: soll zum Schluss kommen
   let nummer = 0;
   let naechster = ERSTER_NACH_S;
+  let vonSelbst = true; // false: es geht nichts von selbst kaputt
+  let neuPlanen = false;
   const [start, ziel, von, bis, mitte] = Array.from({ length: 5 }, () => new THREE.Vector3());
 
   function setzeZiele() {
@@ -125,11 +129,37 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
     if (phase === 'hin' || phase === 'heim') lauf.flug = Math.max(4, Math.min(9, start.distanceTo(ziel) * 0.42));
   }
 
-  const RUHE = { art: null, raumId: null, text: '', unterwegs: false, neu: false, geschafft: false };
-  /** ruhig = gerade darf nichts Neues anfangen (etwa im Sturm). neu und geschafft sind je ein Bild lang wahr. */
+  /** Wählt einen Notfall: Läuft gerade einer, wird er sauber zu Ende gebracht (der Astronaut fliegt heim), dann kommt der neue. */
+  function starte(art) {
+    if (!NOTFAELLE[art] || (lauf?.art === art && !lauf.ende)) return;
+    sofort = art;
+    if (lauf) lauf.ende = true;
+  }
+  /** Ruhe (false): Nichts geht von selbst kaputt, was läuft, wird zu Ende gebracht. */
+  function setzeZufall(an) {
+    neuPlanen = Boolean(an) && !vonSelbst;
+    vonSelbst = Boolean(an);
+    if (!vonSelbst && lauf) lauf.ende = true;
+  }
+
+  function beende(zeit, meldung) {
+    lauf = null;
+    naechster = zeit + PAUSE_S;
+    gruppe.visible = false;
+    mikroben.aus();
+    return meldung;
+  }
+
+  const RUHE = { art: null, raumId: null, text: '', unterwegs: false, neu: false, geschafft: false, endet: false };
+  /** ruhig = gerade darf nichts Neues anfangen (etwa im Sturm). neu und geschafft sind je ein Bild lang wahr, wunsch das gewählte, noch wartende. */
   function aktualisiere(dt, zeit, reduziert, ruhig = false) {
-    const meldung = { ...RUHE };
-    if (!lauf && !reduziert && !ruhig && (sofort || zeit > naechster)) {
+    const meldung = { ...RUHE, wunsch: sofort };
+    if (reduziert) sofort = null;
+    if (neuPlanen) {
+      naechster = zeit + 20;
+      neuPlanen = false;
+    }
+    if (!lauf && !reduziert && !ruhig && (sofort || (vonSelbst && zeit > naechster))) {
       const raeume = holeRaeume();
       if (!raeume.length) return meldung;
       lauf = { art: sofort || REIHENFOLGE[nummer % REIHENFOLGE.length], raumId: raeume[(nummer * 5 + 1) % raeume.length].id, phase: 'warnung', zeit: 0 };
@@ -144,7 +174,12 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
     gruppe.visible = Boolean(lauf);
     if (!lauf) return meldung;
 
-    lauf.zeit += dt;
+    // Unterwegs hinaus dreht er um, bei der Arbeit wird sie zügig fertig, im Warnen kommt er gar nicht erst heraus
+    if (lauf.ende && lauf.phase === 'hin') {
+      lauf.zeit = lauf.flug * umkehr(1 - weich(lauf.zeit / lauf.flug));
+      lauf.phase = 'heim';
+    }
+    lauf.zeit += dt * (lauf.ende && lauf.phase === 'arbeit' ? EILE : 1);
     const { art } = lauf;
     // Der Raum kann verschwinden, wenn der Swarm sich ändert: dann fliegt er einfach heim
     if (!setzeZiele() && lauf.phase !== 'heim') wechsle('heim');
@@ -156,7 +191,10 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
 
     if (lauf.phase === 'warnung') {
       a.visible = false;
-      if (z > warnung) wechsle('hin');
+      if (z > warnung) {
+        if (lauf.ende) return beende(zeit, meldung);
+        wechsle('hin');
+      }
     } else if (lauf.phase === 'arbeit') {
       a.visible = true;
       a.position.copy(amZiel);
@@ -184,13 +222,7 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
       astronaut.haltung('fliegen', richtung);
       if (z > lauf.flug) {
         if (hin) wechsle('arbeit');
-        else {
-          lauf = null;
-          naechster = zeit + PAUSE_S;
-          gruppe.visible = false;
-          mikroben.aus();
-          return meldung;
-        }
+        else return beende(zeit, meldung);
       }
     }
     astronaut.aktualisiere(dt, zeit, false);
@@ -234,12 +266,14 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
       if (lauf.phase === 'arbeit') brocken.rotation.z = Math.sin(zeit * 9) * 0.05;
       brocken.visible = weg < 14;
     }
-    return { ...meldung, art, raumId: art === 'steinschlag' || art === 'mikroben' ? null : lauf.raumId, text: NOTFAELLE[art].text, unterwegs: lauf.phase !== 'warnung' };
+    return { ...meldung, art, raumId: art === 'steinschlag' || art === 'mikroben' ? null : lauf.raumId, text: NOTFAELLE[art].text, unterwegs: lauf.phase !== 'warnung', endet: Boolean(lauf.ende), wunsch: sofort };
   }
 
   return {
     gruppe,
     aktualisiere,
+    starte,
+    setzeZufall,
     entsorge() {
       eltern.remove(gruppe);
       astronaut.entsorge();

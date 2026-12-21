@@ -8,9 +8,7 @@ const FARBE = { arbeitet: '#e2ac6c', fertig: '#7fd6a4' };
 /** Woran jemand arbeitet, in einem kurzen Satz. */
 export function arbeitsText(helfer) {
   if (helfer.rolle === 'beobachter') return 'Passt auf, dass keiner feststeckt';
-  let text = String(helfer.aufgabeVoll || helfer.aufgabeKurz || '').trim();
-  // Bei Claude heißt der Helfer wie seine Aufgabe. Dann steht hier, was er gerade tut
-  if (text.startsWith(String(helfer.name || helfer.id || ' ').replace(/…?( \d+)?$/, ''))) text = helfer.zustand === 'fertig' ? 'Fertig' : helfer.aktivitaet || text;
+  const text = String(helfer.aufgabeVoll || helfer.aufgabeKurz || '').trim();
   const satz = text.split(/(?<=[a-zäöüß)]{2}[.!?])\s/)[0].replace(/\.$/, '');
   return satz.length > 70 ? `${satz.slice(0, 70).replace(/\s+\S*$/, '')} …` : satz;
 }

@@ -121,7 +121,7 @@ export function erstelleAstronaut() {
   }
 
   let flugRichtung = 1;
-  /** Setzt die Haltung sofort, etwa draußen im All: 'fliegen', 'schrauben' oder 'winken'. */
+  /** Setzt die Haltung sofort, etwa draußen im All: 'fliegen', 'gehen', 'gucken', 'schrauben' oder 'winken'. */
   function haltung(neu, richtung = 1) {
     szene = neu;
     flugRichtung = richtung;
@@ -130,7 +130,8 @@ export function erstelleAstronaut() {
   function aktualisiere(dt, zeit, reduziert) {
     const weich = reduziert ? 1 : 1 - Math.exp(-dt * 5);
     const t = reduziert ? 0 : zeit;
-    let laeuft = false;
+    let laeuft = !ziel && szene === 'gehen'; // von außen bewegt, siehe rundgang.mjs
+    if (laeuft) drehung = flugRichtung * 1.35;
     if (ziel) {
       const rest = ziel.x - gruppe.position.x;
       const schritt = reduziert ? Infinity : WEG_TEMPO * dt;
@@ -147,7 +148,7 @@ export function erstelleAstronaut() {
     const gruss = zeit < grussBis && !laeuft;
     const s = laeuft ? 'gehen' : gruss ? 'winken' : szene;
     // Am Pult dreht er sich halb weg, so sieht man Helm und Hände
-    if (!laeuft) drehung = { tippen: 2.45, schrauben: 0.95, fliegen: flugRichtung * 0.9 }[s] ?? 0;
+    if (!laeuft) drehung = { tippen: 2.45, schrauben: 0.95, fliegen: flugRichtung * 0.9, gucken: flugRichtung * 1.9 }[s] ?? 0;
     gruppe.rotation.y += (drehung - gruppe.rotation.y) * weich;
 
     const gang = laeuft ? Math.sin(t * 5.5) : 0;
@@ -162,6 +163,7 @@ export function erstelleAstronaut() {
     const pose = {
       gehen: [gang * 0.45, -gang * 0.45, 0.12, 0.12, 0, 0, -0.4, -0.4],
       fliegen: [-0.35 + Math.sin(t * 0.9) * 0.12, -2.3, 0.6, 0.15, -0.3, 0, -0.5, -0.25],
+      gucken: [0.35, 0.35, -0.05, -0.05, 0.1 + Math.sin(t * 0.5) * 0.08, Math.sin(t * 0.8) * 0.14, -0.5, -0.5],
       tippen: [-0.7 + Math.sin(t * 4) * 0.05, -0.7 + Math.sin(t * 4 + 2) * 0.05, 0.1, 0.1, 0.12, Math.sin(t * 0.4) * 0.1, -0.75, -0.75],
       schrauben: [-0.55, -0.85 + Math.sin(t * 2.6) * 0.16, 0.3, 0.08, 0.2, 0.1, -0.7, -0.7 + Math.sin(t * 2.6) * 0.14],
       winken: [gruss ? -0.2 : 0, -0.35, 0.12, 2.3 + Math.sin(t * 4) * 0.16, -0.08, Math.sin(t * 1.2) * 0.08, -0.15, 0],

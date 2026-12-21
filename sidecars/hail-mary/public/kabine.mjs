@@ -294,10 +294,17 @@ export function erstelleKabine(hauptschiff) {
       // Der Astronaut geht zum nächsten Handgriff, in der Röhre wechselt die Arbeit
       const [x, szene] = [[MITTE_X, 'tippen'], [WERKBANK_X, 'schrauben'], [MITTE_X + 0.55, 'trinken'], [MITTE_X - 0.45, 'tippen'], [MITTE_X - 0.1, 'winken']][runde % 5];
       astronaut.geheZu(x, szene);
+      let rueckt = false;
       for (const e of crew.values()) {
         if (e.platz < 0) continue;
         e.wesen.setzeZustand(e.daten.zustand, ARBEITEN[(e.platz + runde) % 3]);
-        if ((e.platz + runde) % 4 === 0) e.wesen.spieleEinlage(e.daten.zustand === 'fertig' ? 'tanzen' : 'gucken');
+        // Einer rückt auf den freien Platz nebenan
+        const neben = PLAETZE.findIndex((x, p) => Math.abs(Math.abs(x - PLAETZE[e.platz]) - 0.53) < 0.01 && ![...crew.values()].some((c) => c.platz === p));
+        if (runde % 2 && !rueckt && neben >= 0) {
+          rueckt = true;
+          e.platz = neben;
+          e.wesen.laufePfad([imRohr(PLAETZE[neben], OBEN)]);
+        } else if ((e.platz + runde) % 4 === 0) e.wesen.spieleEinlage(e.daten.zustand === 'fertig' ? 'tanzen' : 'gucken');
       }
     }
     bewegeRoller(dt, zeit, reduziert);
@@ -327,9 +334,10 @@ export function erstelleKabine(hauptschiff) {
     hauptschiff.remove(innen);
   }
 
-  /** Ist der Astronaut draußen, steht drinnen keiner. */
-  function setzeUnterwegs(an) {
-    astronaut.gruppe.visible = !an;
+  /** Wer draußen oder in der Station unterwegs ist, steht nicht auch noch hier. */
+  function setzeUnterwegs(astronautWeg, rockyWeg) {
+    astronaut.gruppe.visible = !astronautWeg;
+    roller.gruppe.visible = schein.visible = !rockyWeg;
   }
 
   return { setzeCrew, setzeUnterwegs, crew, aktualisiere, mitte, istOffen: () => auf.value > 0.6, entsorge };

@@ -4,6 +4,11 @@ import { erstelleEffekte, neueGlut } from './effekte.mjs';
 import { setzeEinfacheMaterialien } from './sparsam.mjs';
 import { arbeitsText, erstelleTafel } from './arbeit.mjs';
 import { erstelleKabine } from './kabine.mjs';
+import { erstelleMenue } from './menue.mjs';
+import { erstelleRundgang } from './rundgang.mjs';
+import { erstelleNamen } from './namen.mjs';
+
+const rufname = erstelleNamen();
 import * as THREE from './vendor/three.module.min.js';
 import { erstelleBau } from './bau.mjs';
 import { erstelleWesen } from './wesen.mjs';
@@ -121,6 +126,7 @@ camera.position.set(0, 1.5, 22);
 const bau = erstelleBau(scene, camera, canvas, { reduziert: bewegungReduziert, ereignis: new URLSearchParams(window.location.search).get('ereignis'), notfall: new URLSearchParams(window.location.search).get('notfall') });
 
 const kabine = erstelleKabine(bau.hauptschiff);
+const menue = erstelleMenue(document.body, bau, () => bewegungReduziert);
 
 // Zustand der Darstellung
 const wesenMap = new Map(); // id -> { wesen, daten, labelEl, punktEl, nameEl, aufgabeEl, kammerId, slotIndex }
@@ -251,9 +257,27 @@ function aktualisiereBegleiter(liste, funk) {
   }
 }
 
+// Astronaut und Rocky gehen ab und zu durch die Station
+const rundgangSchilder = new Map();
+const rundgang = erstelleRundgang(scene, {
+  holePlan: bau.holePlan,
+  holeStart: () => bau.hauptschiff.position,
+  holeLeute: (raumId) => [...wesenMap.values()]
+    .filter((e) => e.kammerId === raumId && !e.graebtAb && e.wesen.gruppe.position.y < (bau.holeRaum(raumId)?.floorY ?? 0) + 0.5)
+    .map((e) => ({ x: e.wesen.gruppe.position.x, arbeitet: e.daten.zustand === 'arbeitet', wesen: e.wesen, eintrag: e })),
+  darf: () => wesenMap.size > 0 && !kabine.istOffen() && !draussen,
+  // Kurz zusammenzucken, dann mit vollem Eifer weiter
+  beiKnall({ wesen, eintrag }) {
+    wesen.spieleEinlage('strecken');
+    eintrag.glut = 1;
+  },
+});
+
 // Schilder der Bewohner in der Kabine, nur bei offener Kabine zu sehen
 const crewSchilder = new Map();
-function aktualisiereCrew(liste, chef) {
+function aktualisiereCrew(subagenten, chef) {
+  // Der echte Name sagt meist die Aufgabe, deshalb rückt er in die zweite Zeile
+  const liste = subagenten.map((a) => ({ ...a, name: rufname(a), aktivitaet: [a.name, a.aktivitaet].filter(Boolean).join(': ') }));
   kabine.setzeCrew(liste, chef);
   gleicheSchilderAb(crewSchilder, kabine.crew, zeigeKabine);
   const aktiv = liste.filter((a) => a.zustand === 'arbeitet').length;
@@ -269,7 +293,7 @@ hauptSchild.aufgabeEl.textContent = hauptText;
 hauptSchild.punktEl.classList.add('zustand-arbeitet');
 
 function aktualisiereLabelElement(eintrag, helfer) {
-  eintrag.nameEl.textContent = helfer.name || helfer.id;
+  eintrag.nameEl.textContent = rufname(helfer);
   eintrag.labelEl.classList.toggle('sendet', Boolean(eintrag.liest));
   const pause = helfer.zustand === 'wartet' || helfer.zustand === 'gestoppt';
   eintrag.labelEl.classList.toggle('pause', pause);
@@ -285,7 +309,7 @@ function stelleSchirm(eintrag, helfer, platz) {
   schirm.gruppe.visible = helfer.zustand !== 'wartet' && helfer.zustand !== 'gestoppt' && eintrag.kammerId !== 'koordinator' && eintrag.kammerId !== 'garten';
   schirm.gruppe.position.set(platz.x, platz.y + 2.0 * platz.mass + (1 - platz.mass) * 0.5, -0.6);
   schirm.gruppe.scale.setScalar(platz.mass * 0.94);
-  schirm.setze(helfer.name || helfer.id, arbeitsText(helfer), helfer.zustand);
+  schirm.setze(rufname(helfer), arbeitsText(helfer), helfer.zustand);
 }
 
 function entferneWesen(id) {
@@ -353,7 +377,7 @@ function ladeInDenGarten(liste) {
   for (const id of fertig) if (gartenGaeste.size < 2) gartenGaeste.add(id);
 }
 
-// Wer allein in seiner Höhle arbeitet, läuft öfter zur Steinbank oder zu den Kristallen, holt etwas und geht zurück
+// Wer arbeitet, läuft öfter zur Steinbank oder zu den Kristallen, holt etwas und geht zurück
 let naechsterWeg = 3;
 function planeWege() {
   if (bewegungReduziert) return;
@@ -368,16 +392,16 @@ function planeWege() {
     if (e.wegVon === e.platz) e.wesen.laufePfad([bau.holeAnker(e.kammerId, e.slotIndex)], null, e.daten.zustand === 'arbeitet');
   }
   if (gesamtZeit < naechsterWeg) return;
-  const allein = [...wesenMap.values()].filter((e) => e.daten.zustand === 'arbeitet' && !e.liest && !e.zurueckAb && !e.graebtAb
-    && bau.holeBereich(e.kammerId) && ![...wesenMap.values()].some((a) => a !== e && a.kammerId === e.kammerId));
-  naechsterWeg = gesamtZeit + Math.max(1.2, 6 / Math.max(1, allein.length));
-  const e = allein.length && eineAus(allein);
+  const frei = [...wesenMap.values()].filter((e) => e.daten.zustand === 'arbeitet' && !e.liest && !e.zurueckAb && !e.graebtAb
+    && bau.holeBereich(e.kammerId) && ![...wesenMap.values()].some((a) => a.zurueckAb && a.kammerId === e.kammerId));
+  naechsterWeg = gesamtZeit + Math.max(1.2, 6 / Math.max(1, frei.length));
+  const e = frei.length && eineAus(frei);
   if (!e) return;
   const raum = bau.holeRaum(e.kammerId);
   const seite = Math.random() < 0.6 ? 1 : -1;
   e.wegVon = e.platz;
   e.zurueckAb = gesamtZeit + 4.5;
-  e.wesen.laufePfad([{ x: raum.cx + seite * raum.breite * 0.24, y: raum.floorY, z: 0.4 }], () => e.wesen.spieleEinlage(eineAus(['trommeln', 'gucken', 'kratzen']), seite));
+  e.wesen.laufePfad([{ x: raum.cx + seite * raum.breite * 0.24, y: raum.floorY, z: 0.6 }], () => e.wesen.spieleEinlage(eineAus(['trommeln', 'gucken', 'kratzen']), seite));
 }
 
 // Wer nur zuschaut, bekommt Kino: Nach einer Weile ohne Maus und Tasten treten Schilder und Leisten zurück
@@ -498,8 +522,9 @@ let naechstesHalten = 0;
 
 // Geht etwas kaputt, schauen die Wesen im Raum hin. Ist es repariert oder kommt Besuch, freuen sie sich.
 let notfallText = '';
+let draussen = false; // der Astronaut repariert gerade etwas
 function reagiereAufNotfall(n) {
-  kabine.setzeUnterwegs(Boolean(n.unterwegs));
+  draussen = Boolean(n.unterwegs);
   if (n.text !== undefined && n.text !== notfallText) {
     notfallText = n.text;
     zeigeHauptText();
@@ -538,7 +563,7 @@ function aktualisiereArbeitsliste(helferListe) {
   const zeilen = helferListe
     .filter((h) => h.zustand === 'arbeitet' || h.zustand === 'fertig')
     .sort((a, b) => (a.zustand > b.zustand) - (a.zustand < b.zustand))
-    .map((h) => ({ id: h.id, name: h.name || h.id, zustand: h.zustand, aufgabe: h.aufgabeVoll || h.aufgabeKurz || '', gerade: h.zustand === 'arbeitet' ? h.aktivitaet || 'Denkt nach' : '✓ fertig' }));
+    .map((h) => ({ id: h.id, name: rufname(h), zustand: h.zustand, aufgabe: h.aufgabeVoll || h.aufgabeKurz || '', gerade: h.zustand === 'arbeitet' ? h.aktivitaet || 'Denkt nach' : '✓ fertig' }));
   const stand = JSON.stringify(zeilen);
   if (stand === listenStand) return;
   listenStand = stand;
@@ -607,7 +632,7 @@ function aktualisiereDetailKarte() {
   const helfer = eintrag.daten;
   detailKarteEl.classList.remove('verborgen');
 
-  detailNameEl.textContent = helfer.name || helfer.id;
+  detailNameEl.textContent = `${rufname(helfer)} · ${helfer.name || helfer.id}`;
 
   const zustand = helfer.zustand || 'wartet';
   detailZustandEl.textContent = ZUSTAND_TEXT[zustand] || zustand;
@@ -1020,6 +1045,17 @@ function aktualisiereLabels() {
       `translate(${((tmpKopfPos.x * 0.5 + 0.5) * breite).toFixed(1)}px, ${Math.max(oben ? 62 : 0, (-tmpKopfPos.y * 0.5 + 0.5) * hoehe).toFixed(1)}px) translate(-50%, ${oben ? -100 : 0}%)`;
   }
 
+  // Nur aus der Nähe, von weitem stünden die Schilder den anderen im Weg
+  gleicheSchilderAb(rundgangSchilder, rundgang.gaeste, () => {});
+  for (const [id, schild] of rundgangSchilder) {
+    const { gruppe, unterwegs } = rundgang.gaeste.get(id);
+    tmpKopfPos.copy(gruppe.position);
+    tmpKopfPos.y += 1.5;
+    tmpKopfPos.project(camera);
+    const da = unterwegs && camera.position.z < 22 && Math.abs(tmpKopfPos.x) < 1 && Math.abs(tmpKopfPos.y) < 1;
+    schild.labelEl.style.display = da ? '' : 'none';
+    schild.labelEl.style.transform = `translate(${((tmpKopfPos.x * 0.5 + 0.5) * breite).toFixed(1)}px, ${((-tmpKopfPos.y * 0.5 + 0.5) * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
+  }
   gleicheSchilderAb(bootSchilder, bau.begleiter.schiffe, zeigeBoot);
   for (const [id, schild] of bootSchilder) {
     tmpKopfPos.copy(bau.begleiter.schiffe.get(id).gruppe.position);
@@ -1156,8 +1192,13 @@ function schleife(jetztMs) {
   const ereignis = bau.holeEreignis();
   if (ereignis.art === 'sturm' && ereignis.staerke > 0.3) naechsteEinlage = gesamtZeit + 2;
   reagiereAufEreignis(ereignis);
-  reagiereAufNotfall(bau.holeNotfall());
+  const notfall = bau.holeNotfall();
+  reagiereAufNotfall(notfall);
+  menue.aktualisiere(ereignis, notfall);
   if (!bewegungReduziert) aktualisiereEffekte(dt);
+  rundgang.aktualisiere(dt, gesamtZeit, bewegungReduziert);
+  const [mensch, aufseher] = rundgang.gaeste.values();
+  kabine.setzeUnterwegs(draussen || mensch.unterwegs, aufseher.unterwegs);
   planeEinlage();
   planeWege();
   pruefeKino();
@@ -1201,6 +1242,7 @@ window.addEventListener('beforeunload', () => {
   stoppePolling();
   entferneAlleSwarmWesen();
   entferneLeerSchlaefer();
+  rundgang.entsorge();
   bau.entsorge();
   renderer.dispose();
 });

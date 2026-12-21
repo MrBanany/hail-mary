@@ -16,6 +16,7 @@ export const EREIGNISSE = {
 const REIHENFOLGE = ['strom', 'ente', 'sturm', 'sonnenstrom', 'sternschnuppen'];
 const ERSTE_NACH_S = 45;
 const PAUSE_S = 150;
+const AUSKLANG_S = 3; // so lange klingt ein Ereignis aus, wenn ein anderes gewählt wird
 
 const glatt = (x) => {
   const t = Math.max(0, Math.min(1, x));
@@ -196,9 +197,11 @@ export function erstelleEreignisse(eltern, sofort = null) {
   }
   gruppe.add(ente);
 
-  let laeuft = null; // { art, zeit }
+  let laeuft = null; // { art, zeit, ende } – ende: Zeitpunkt, ab dem es ausklingt
   let nummer = 0;
   let naechstes = ERSTE_NACH_S;
+  let vonSelbst = true; // false: es kommt nichts von selbst
+  let neuPlanen = false;
   const zufall = (i) => {
     const s = Math.sin(i * 127.1 + 11.7) * 43758.5453;
     return s - Math.floor(s);
@@ -257,10 +260,28 @@ export function erstelleEreignisse(eltern, sofort = null) {
     funken.instanceMatrix.needsUpdate = true;
   }
 
-  /** Liefert { art, staerke, neu } – neu ist genau ein Bild lang wahr. */
+  /** Wählt ein Ereignis: Läuft gerade eines, klingt es aus, dann kommt das neue. */
+  function starte(art) {
+    if (!EREIGNISSE[art] || (laeuft?.art === art && laeuft.ende === undefined)) return;
+    sofort = art;
+    if (laeuft) laeuft.ende ??= laeuft.zeit;
+  }
+  /** Ruhe (false): Nichts kommt von selbst, was läuft, klingt aus. */
+  function setzeZufall(an) {
+    neuPlanen = Boolean(an) && !vonSelbst;
+    vonSelbst = Boolean(an);
+    if (!vonSelbst && laeuft) laeuft.ende ??= laeuft.zeit;
+  }
+
+  /** Liefert { art, staerke, neu, wunsch, endet } – neu ist genau ein Bild lang wahr, wunsch das gewählte, noch wartende. */
   function aktualisiere(dt, zeit, reduziert, kamera, sparsam) {
     let gestartet = false;
-    if (!laeuft && !reduziert && (sofort || zeit > naechstes)) {
+    if (reduziert) sofort = null;
+    if (neuPlanen) {
+      naechstes = zeit + 20;
+      neuPlanen = false;
+    }
+    if (!laeuft && !reduziert && (sofort || (vonSelbst && zeit > naechstes))) {
       laeuft = { art: sofort || REIHENFOLGE[nummer % REIHENFOLGE.length], zeit: 0 };
       sofort = null;
       nummer += 1;
@@ -270,7 +291,7 @@ export function erstelleEreignisse(eltern, sofort = null) {
     }
     if (laeuft) {
       laeuft.zeit += dt;
-      if (reduziert || laeuft.zeit >= EREIGNISSE[laeuft.art].dauer) {
+      if (reduziert || laeuft.zeit >= EREIGNISSE[laeuft.art].dauer || laeuft.zeit - laeuft.ende >= AUSKLANG_S) {
         laeuft = null;
         naechstes = zeit + PAUSE_S;
       }
@@ -278,11 +299,12 @@ export function erstelleEreignisse(eltern, sofort = null) {
     gruppe.visible = Boolean(laeuft);
     if (!laeuft) {
       glut.intensity = 0;
-      return { art: null, staerke: 0, verlauf: 0, neu: false };
+      return { art: null, staerke: 0, verlauf: 0, neu: false, wunsch: sofort, endet: false };
     }
 
     const { art, zeit: z } = laeuft;
-    const staerke = staerkeVon(art, z);
+    const blende = laeuft.ende === undefined ? 1 : glatt(1 - (z - laeuft.ende) / AUSKLANG_S);
+    const staerke = staerkeVon(art, z) * blende;
     gruppe.position.copy(kamera.position);
     gruppe.quaternion.copy(kamera.quaternion);
     const fern = kamera.position.z; // Das Schiff liegt bei z = 0
@@ -348,14 +370,16 @@ export function erstelleEreignisse(eltern, sofort = null) {
       const p = z / EREIGNISSE.ente.dauer;
       ente.position.set(-halbB + p * 2 * halbB, halbH * (0.8 + Math.sin(z * 0.5) * 0.05), -tiefe);
       ente.rotation.set(Math.sin(z * 0.4) * 0.3, Math.sin(z * 0.3) * 0.6, Math.sin(z * 0.7) * 0.45);
-      ente.scale.setScalar(halbH * 0.075);
+      ente.scale.setScalar(halbH * 0.075 * blende + 0.001);
     }
-    return { art, staerke, verlauf, neu: gestartet };
+    return { art, staerke, verlauf, neu: gestartet, wunsch: sofort, endet: laeuft.ende !== undefined };
   }
 
   return {
     gruppe,
     aktualisiere,
+    starte,
+    setzeZufall,
     entsorge() {
       eltern.remove(gruppe, glut);
       gruppe.traverse((o) => o.geometry?.dispose());

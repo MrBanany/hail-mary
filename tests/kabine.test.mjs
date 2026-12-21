@@ -4,6 +4,9 @@ import { erstelleBegleiter, MAX_BEGLEITER } from '../sidecars/hail-mary/public/b
 import { erstelleKabine } from '../sidecars/hail-mary/public/kabine.mjs';
 import { EREIGNISSE, erstelleEreignisse, staerkeVon } from '../sidecars/hail-mary/public/ereignisse.mjs';
 import { lochVon } from '../sidecars/hail-mary/public/mikroben.mjs';
+import { planeRaeume } from '../sidecars/hail-mary/public/raumplan.mjs';
+import { erstelleRundgang, findeWeg } from '../sidecars/hail-mary/public/rundgang.mjs';
+import { erstelleNamen } from '../sidecars/hail-mary/public/namen.mjs';
 import { NOTFAELLE, erstelleNotfaelle } from '../sidecars/hail-mary/public/notfall.mjs';
 import { setzeEinfacheMaterialien } from '../sidecars/hail-mary/public/sparsam.mjs';
 import * as THREE from '../sidecars/hail-mary/public/vendor/three.module.min.js';
@@ -149,4 +152,44 @@ it('Begleitschiffe kommen, bleiben neben dem Schiff und fliegen wieder weg', () 
   assert.equal(eltern.children.length, 1);
   b.entsorge();
   assert.equal(eltern.children.length, 0);
+});
+
+it('Rundgang: beide besuchen Räume, bleiben im Schiff, Rockys Peitsche knallt, danach geht es heim', () => {
+  const gruppen = Array.from({ length: 6 }, (_, i) => ({ id: `g${i}`, titel: `G${i}`, helferIds: [`h${i}a`, `h${i}b`] }));
+  const plan = planeRaeume(gruppen);
+  for (const r of plan.raeume) assert.ok(findeWeg(plan, 'koordinator', r.id), `${r.id} ist erreichbar`);
+  let knalle = 0;
+  const wesen = { spieleEinlage() {} };
+  const r = erstelleRundgang(new THREE.Group(), {
+    holePlan: () => plan,
+    holeStart: () => ({ x: 0, y: 0, z: 2 }),
+    holeLeute: (id) => (id.startsWith('g') ? [{ x: plan.raeume.find((q) => q.id === id).cx, arbeitet: true, wesen }] : []),
+    darf: () => true,
+    beiKnall: () => (knalle += 1),
+  });
+  const [weitX, weitY] = [Math.max(...plan.raeume.map((q) => Math.abs(q.cx) + q.breite)), Math.max(...plan.raeume.map((q) => Math.abs(q.floorY)))];
+  const war = new Map();
+  for (let t = 0; t < 400; t += 1 / 20) {
+    r.aktualisiere(1 / 20, t, false);
+    for (const [id, g] of r.gaeste) {
+      const w = war.get(id) ?? war.set(id, { raeume: new Set(), daheim: 0, vorher: false }).get(id);
+      if (g.unterwegs) w.raeume.add(g.raum);
+      if (w.vorher && !g.unterwegs) w.daheim += 1;
+      w.vorher = g.unterwegs;
+      assert.ok(Math.abs(g.gruppe.position.x) <= weitX && Math.abs(g.gruppe.position.y) <= weitY + 0.1);
+    }
+  }
+  for (const [id, w] of war) assert.ok(w.raeume.size >= 3 && w.daheim >= 1, `${id}: ${w.raeume.size} Räume, ${w.daheim} mal daheim`);
+  assert.ok(knalle > 0);
+  r.entsorge();
+});
+
+it('Rufnamen: Scripter heißen nach Scripting, jeder Name nur einmal, und er bleibt', () => {
+  const rufname = erstelleNamen();
+  const namen = Array.from({ length: 40 }, (_, i) => rufname({ id: `h${i}`, name: 'Türen', aufgabeVoll: 'Skript schreiben' }));
+  assert.equal(new Set(namen).size, 40);
+  assert.ok(namen.includes('Skripty') && namen.includes('Bugsy'));
+  assert.equal(rufname({ id: 'h0', name: 'ganz anders' }), namen[0]);
+  assert.equal(rufname({ id: 'c', rolle: 'koordinator' }), 'Bossi');
+  assert.ok(rufname({ id: 'x' }));
 });

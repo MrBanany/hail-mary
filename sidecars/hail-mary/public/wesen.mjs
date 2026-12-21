@@ -1418,6 +1418,12 @@ export function erstelleWesen(daten = {}) {
     kugel.rotateOnWorldAxis(ACHSE_X, (p.z - z) / KUGEL_RADIUS);
   }
 
+  /** Dreht die Kugel, wenn jemand von außen das Wesen bewegt. */
+  function rolle(dx, dz) {
+    kugel.rotateOnWorldAxis(ACHSE_Z, -dx / KUGEL_RADIUS);
+    kugel.rotateOnWorldAxis(ACHSE_X, dz / KUGEL_RADIUS);
+  }
+
   function entsorge() {
     laufPfad = null;
     onPfadFertig = null;
@@ -1442,6 +1448,7 @@ export function erstelleWesen(daten = {}) {
     setzeZustand,
     setzeBereich,
     laufePfad,
+    rolle,
     setzeGroesse,
     setzeZettel,
     spieleZettelAufhaengen,

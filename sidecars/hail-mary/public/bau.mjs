@@ -466,6 +466,7 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     holeAnker,
     wirdGebuddelt: (raumId) => neueRaeume.has(raumId),
     buddleAlles: () => buddeln.starte(raeumeListe), // Vorschau: ?zeige=buddeln
+    holePlan: () => ({ raeume: raeumeListe, verbindungen: verbindungenListe }),
     holeRaum: (raumId) => raeumeMap.get(raumId),
     holeRaumVon: (helferId) => zuordnung.get(helferId),
     holeBereich: (raumId) => raeumeMap.get(raumId)?.bereich?.art ?? null,
@@ -483,6 +484,12 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     hauptschiff: schiff.hauptschiff,
     holeEreignis: () => ereignis,
     holeNotfall: () => notfall,
+    starteEreignis: ereignisse.starte,
+    starteNotfall: notfaelle.starte,
+    setzeZufall(an) {
+      ereignisse.setzeZufall(an);
+      notfaelle.setzeZufall(an);
+    },
     setzeSparsam(an) {
       sparsam = an;
       schiff.setzeSparsam(an);
