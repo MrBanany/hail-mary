@@ -17,7 +17,7 @@ Läuft mit **Google Antigravity** (Swarms) und **Claude Code** (Subagenten).
 - Jeder Helfer bekommt einen Rufnamen, der zu seiner Arbeit passt, altmodisch englisch: zum Beispiel Bugsworth, Pixelworth oder Quillsby.
 - Der Astronaut geht durch die Station und schaut zu. Rocky ist der Aufseher und lässt ab und zu seine Peitsche knallen. Klick auf einen von beiden, dann geht die Kamera mit. Noch ein Klick, und du siehst wieder alles.
 - Draußen passiert ab und zu etwas: Stürme, kleine Notfälle, Badeenten. Unten rechts unter „Steuerung“ wählst du selbst, lässt es dem Zufall oder stellst Ruhe ein. Nochmal antippen schaltet ein Ereignis wieder aus. Dort schaltest du auch die Goldringe und den Antrieb oder tauschst das Hauptschiff gegen ein kleineres.
-- Arbeitest du in Claude Code in mehreren Sitzungen gleichzeitig, fliegen die anderen als kleine Schiffe nebenher. Sind sie fertig, fliegen sie davon.
+- Arbeitest du in Claude Code in mehreren Sitzungen gleichzeitig, bekommt jede ihren Raum im selben Schiff, mit all ihren Helfern. Willst du nur eine Sitzung sehen, sag das dazu. Dann fliegen die anderen als kleine Schiffe nebenher.
 - Die Wesen tippen, hämmern, schrauben, sägen, schreiben oder bauen, passend zu ihrem Raum.
 
 ## Installieren

@@ -6,7 +6,7 @@
  *   <sitzung>/subagents/agent-<id>.jsonl          was ein Helfer tut
  *   <sitzung>/subagents/agent-<id>.meta.json      seine Aufgabe und ob er fertig ist
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { baueZustandAusDateien, erstelleLeerZustand, leseTailZeilen, normalisiereText } from './antigravity.mjs';
@@ -111,6 +111,50 @@ function standVon(pfad) {
   }
 }
 
+/** Ersatzname, wenn Titel und Auftrag fehlen: die erste Nachricht, sonst der Ordnername. */
+export function ersterName(pfad) {
+  const puffer = Buffer.alloc(64 * 1024);
+  let laenge = 0;
+  try {
+    const datei = openSync(pfad, 'r');
+    try {
+      laenge = readSync(datei, puffer, 0, puffer.length, 0);
+    } finally {
+      closeSync(datei);
+    }
+  } catch {
+    return '';
+  }
+  let ordner = '';
+  for (const zeile of puffer.toString('utf-8', 0, laenge).split('\n')) {
+    let schritt;
+    try {
+      schritt = JSON.parse(zeile);
+    } catch {
+      continue; // die letzte Zeile ist meist abgeschnitten
+    }
+    ordner ||= basename(String(schritt?.cwd || '').replace(/\\/g, '/'));
+    if (schritt?.type !== 'user' || schritt.isMeta) continue;
+    const inhalt = schritt.message?.content;
+    const text = typeof inhalt === 'string' ? inhalt : Array.isArray(inhalt) ? inhalt.find((b) => b?.type === 'text')?.text : '';
+    const rein = normalisiereText(String(text ?? '').replace(/<[^>]*>/g, ' '), 90);
+    if (rein) return rein;
+  }
+  return ordner;
+}
+
+/** Gleiche Namen bekommen eine Nummer. */
+function freierName(members, text) {
+  const kurz = normalisiereText(text, 28);
+  let name = kurz;
+  for (let i = 2; Object.hasOwn(members, name); i += 1) name = `${kurz} ${i}`;
+  return name;
+}
+
+const alsPinnwand = (fertige) => fertige
+  .sort((a, b) => a.zeit - b.zeit)
+  .map((f, i) => ({ seq: i + 1, agent: f.agent, text: f.text, time: new Date(f.zeit).toLocaleTimeString('de-DE') }));
+
 export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects') } = {}) {
   const gemerkt = new Map(); // Pfad -> { stempel, wert }: nur neu lesen, was sich geändert hat
   let auftrag = { schritt: 0, textKurz: '' };
@@ -141,13 +185,92 @@ export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DI
   const liesSitzung = ({ pfad, stand }) => gelesen(pfad, stand, (p, alt) => {
     const zeilen = leseTailZeilen(p, TAIL_BYTES);
     // Titel und Auftrag stehen oft weit oben: einmal gesehen, bleiben sie
+    const titel = letzterEintrag(zeilen, 'custom-title')?.customTitle ?? alt?.titel;
+    const prompt = letzterEintrag(zeilen, 'last-prompt')?.lastPrompt ?? alt?.prompt;
     return {
       ...fasseClaudeZeilenZusammen(zeilen),
-      titel: letzterEintrag(zeilen, 'custom-title')?.customTitle ?? alt?.titel,
-      prompt: letzterEintrag(zeilen, 'last-prompt')?.lastPrompt ?? alt?.prompt,
+      titel,
+      prompt,
+      ersatz: alt?.ersatz || (titel || prompt ? '' : ersterName(p)),
       funk: letzterFunk(zeilen) || alt?.funk || '',
     };
   });
+
+  /** Die Helfer einer Sitzung, die ältesten zuerst. */
+  function leseHelfer(sitzung, jetzt) {
+    const ordner = join(sitzung.slice(0, -'.jsonl'.length), 'subagents');
+    const helfer = [];
+    for (const d of liste(ordner)) {
+      if (!d.name.endsWith('.meta.json')) continue;
+      const pfad = join(ordner, d.name);
+      const metaStand = standVon(pfad);
+      const protokoll = pfad.replace(/\.meta\.json$/, '.jsonl');
+      const log = standVon(protokoll) || metaStand;
+      if (!metaStand || jetzt - log.mtimeMs > ZEIGE_MS) continue;
+      let meta;
+      try {
+        meta = gelesen(pfad, metaStand, (p) => JSON.parse(readFileSync(p, 'utf-8')));
+      } catch {
+        continue; // wird gerade geschrieben
+      }
+      helfer.push({ meta, protokoll, log, seit: metaStand.birthtimeMs });
+    }
+    return helfer.sort((a, b) => a.seit - b.seit || a.protokoll.localeCompare(b.protokoll));
+  }
+
+  function liesLauf({ meta, protokoll, log }, jetzt) {
+    const lauf = gelesen(protokoll, log, (p) => fasseClaudeZeilenZusammen(leseTailZeilen(p, TAIL_BYTES)));
+    const still = lauf.abgebrochen || jetzt - log.mtimeMs > (lauf.offen ? BEFEHL_MS : STILL_MS);
+    return { lauf, phase: meta.finished ? 'DONE' : still ? 'STOPPED' : 'RUNNING' };
+  }
+
+  /** Alle Sitzungen in einem Schiff: ein Raum je Sitzung, darin sie selbst und ihre Helfer. */
+  function leseAlle(sitzungen, jetzt) {
+    const members = { [CHEF]: { role: 'coordinator' } };
+    const tasks = {};
+    const transcripts = new Map();
+    const threads = [];
+    const fertige = [];
+    // Nach Alter statt nach letzter Benutzung, sonst tauschen gleichnamige Wesen ständig die Plätze
+    const frische = sitzungen
+      .filter((s) => jetzt - s.stand.mtimeMs < ZEIGE_MS)
+      .sort((a, b) => a.stand.birthtimeMs - b.stand.birthtimeMs || a.pfad.localeCompare(b.pfad));
+    for (const s of frische) {
+      const n = liesSitzung(s);
+      const helfer = leseHelfer(s.pfad, jetzt).map((h) => ({ ...h, ...liesLauf(h, jetzt) }));
+      const alter = jetzt - s.stand.mtimeMs;
+      const arbeitet = !n.idle && alter < (n.offen ? BEFEHL_MS : STILL_MS);
+      if (!arbeitet && alter > NACHBAR_MS && !helfer.some((h) => h.phase === 'RUNNING')) continue;
+      const titel = n.titel || n.prompt || n.ersatz || 'Sitzung';
+      const ich = freierName(members, titel);
+      members[ich] = { role: 'worker' };
+      tasks[ich] = normalisiereText(n.prompt || titel, 220);
+      transcripts.set(ich, { ...n, idle: !arbeitet });
+      const raum = { id: basename(s.pfad, '.jsonl'), title: normalisiereText(titel, 32), tasks: [ich] };
+      for (const { meta, log, lauf, phase } of helfer) {
+        const aufgabe = normalisiereText(meta.description || meta.agentType || 'Helfer', 220);
+        const name = freierName(members, meta.name || aufgabe);
+        members[name] = { role: 'worker', model: meta.model || '', phase };
+        tasks[name] = aufgabe;
+        transcripts.set(name, { ...lauf, idle: false });
+        raum.tasks.push(name);
+        if (phase === 'DONE') fertige.push({ agent: name, text: `[done] ${aufgabe}`, zeit: log.mtimeMs });
+      }
+      threads.push(raum);
+    }
+    if (!threads.length) return null;
+    tasks[CHEF] = `Behält ${threads.length === 1 ? 'eine Sitzung' : `${threads.length} Sitzungen`} im Blick`;
+    transcripts.set(CHEF, { activity: '', idle: ![...transcripts.values()].some((t) => !t.idle) });
+    return baueZustandAusDateien({
+      swarmId: 'alle',
+      membersData: { title: 'Alle Sitzungen', members },
+      planData: { threads, tasks },
+      boardEntries: alsPinnwand(fertige),
+      transcripts,
+      quelleName: 'claude-code',
+      jetzt,
+    });
+  }
 
   return {
     name: 'claude-code',
@@ -155,10 +278,9 @@ export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DI
       const ohne = { ...erstelleLeerZustand('claude-code', jetzt), leerText: LEER_TEXT_CLAUDE };
       const sitzungen = leer ? [] : findeSitzungen();
       const id = String(conversationId);
-      // Eine Kennung zeigt nur ihre eigene Sitzung, ohne Kennung zählt die jüngste mit Helfern
-      const eigene = SITZUNG_RE.test(id)
-        ? sitzungen.find((s) => basename(s.pfad) === `${id}.jsonl`)
-        : sitzungen.find((s) => existsSync(join(s.pfad.slice(0, -'.jsonl'.length), 'subagents'))) ?? sitzungen[0];
+      // Ohne Kennung alle Sitzungen auf diesem PC, eine Kennung zeigt nur ihre eigene
+      if (!SITZUNG_RE.test(id)) return { ...(leseAlle(sitzungen, jetzt) ?? ohne), leerText: LEER_TEXT_CLAUDE };
+      const eigene = sitzungen.find((s) => basename(s.pfad) === `${id}.jsonl`);
       if (!eigene) return ohne;
       const { pfad: sitzung, stand } = eigene;
 
@@ -180,41 +302,19 @@ export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DI
       const gruppen = new Map();
       const fertige = [];
 
-      const ordner = join(sitzung.slice(0, -'.jsonl'.length), 'subagents');
-      const helfer = [];
-      for (const d of liste(ordner)) {
-        if (!d.name.endsWith('.meta.json')) continue;
-        const pfad = join(ordner, d.name);
-        const metaStand = standVon(pfad);
-        const protokoll = pfad.replace(/\.meta\.json$/, '.jsonl');
-        const log = standVon(protokoll) || metaStand;
-        if (!metaStand || jetzt - log.mtimeMs > ZEIGE_MS) continue;
-        let meta;
-        try {
-          meta = gelesen(pfad, metaStand, (p) => JSON.parse(readFileSync(p, 'utf-8')));
-        } catch {
-          continue; // wird gerade geschrieben
-        }
-        helfer.push({ meta, protokoll, log, seit: metaStand.birthtimeMs });
-      }
-      helfer.sort((a, b) => a.seit - b.seit || a.protokoll.localeCompare(b.protokoll));
-
-      for (const { meta, protokoll, log } of helfer) {
+      for (const h of leseHelfer(sitzung, jetzt)) {
+        const { meta, log } = h;
+        const { lauf, phase } = liesLauf(h, jetzt);
         const aufgabe = normalisiereText(meta.description || meta.agentType || 'Helfer', 220);
-        const kurz = normalisiereText(meta.name || aufgabe, 28);
-        let name = kurz;
-        for (let i = 2; Object.hasOwn(members, name); i += 1) name = `${kurz} ${i}`;
-        const lauf = gelesen(protokoll, log, (p) => fasseClaudeZeilenZusammen(leseTailZeilen(p, TAIL_BYTES)));
-        const still = lauf.abgebrochen || jetzt - log.mtimeMs > (lauf.offen ? BEFEHL_MS : STILL_MS);
-        members[name] = { role: 'worker', model: meta.model || '', phase: meta.finished ? 'DONE' : still ? 'STOPPED' : 'RUNNING' };
+        const name = freierName(members, meta.name || aufgabe);
+        members[name] = { role: 'worker', model: meta.model || '', phase };
         tasks[name] = aufgabe;
         transcripts.set(name, { ...lauf, idle: false });
         const art = meta.agentType || 'general-purpose';
         if (!gruppen.has(art)) gruppen.set(art, { id: `art-${art}`, title: ARTEN[art] || art, tasks: [] });
         gruppen.get(art).tasks.push(name);
-        if (meta.finished) fertige.push({ agent: name, text: `[done] ${aufgabe}`, zeit: log.mtimeMs });
+        if (phase === 'DONE') fertige.push({ agent: name, text: `[done] ${aufgabe}`, zeit: log.mtimeMs });
       }
-      fertige.sort((a, b) => a.zeit - b.zeit);
       // Lange still und kein Helfer mehr unterwegs: Die Sitzung wurde wohl geschlossen
       if (jetzt - stand.mtimeMs > (haupt.offen ? BEFEHL_MS : STILL_MS) && !Object.values(members).some((m) => m.phase === 'RUNNING')) haupt.idle = true;
 
@@ -223,7 +323,7 @@ export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DI
           swarmId: basename(sitzung, '.jsonl'),
           membersData: { title: haupt.titel || 'Claude Code', members },
           planData: { threads: [...gruppen.values()], tasks },
-          boardEntries: fertige.map((f, i) => ({ seq: i + 1, agent: f.agent, text: f.text, time: new Date(f.zeit).toLocaleTimeString('de-DE') })),
+          boardEntries: alsPinnwand(fertige),
           transcripts,
           auftrag,
           quelleName: 'claude-code',

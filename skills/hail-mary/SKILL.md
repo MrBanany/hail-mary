@@ -18,8 +18,10 @@ Läuft noch kein Swarm, sag dazu: Das Schiff ist leer, bis mit `/swarm` einer st
 1. Starten, die Ausgabe ist die Adresse. Läuft es schon, kommt nur die Adresse zurück:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/starten.mjs" "${CLAUDE_SESSION_ID}"
+   node "${CLAUDE_PLUGIN_ROOT}/starten.mjs"
    ```
+
+   Das Schiff zeigt alle Sitzungen auf diesem PC. Will der Nutzer nur diese eine sehen, häng `"${CLAUDE_SESSION_ID}"` an.
 
    Fehlt `node`, sag dem Nutzer, dass Node.js gebraucht wird (nodejs.org). Nicht selbst installieren.
 2. Hat die App einen Browser-Bereich, die Adresse dort öffnen: `mcp__Claude_Browser__preview_start` mit `url`, danach `mcp__ccd_view__show_pane` mit `pane: "preview"`. Sonst die Adresse als Link geben.

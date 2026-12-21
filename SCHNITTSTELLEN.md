@@ -143,7 +143,7 @@ Alle Endpunkte sind nur `GET`, laufen nur auf `127.0.0.1`:
 - `GET /` → `public/index.html`
 - `GET /style.css` → `public/style.css`
 - `GET /hail-mary.js` → `public/hail-mary.js`, das Paket aus allen Modulen (`bauen.ps1`)
-- `GET /api/zustand` → JSON im Format aus Abschnitt 3.
+- `GET /api/zustand` → JSON im Format aus Abschnitt 3. In Claude Code zeigt die Adresse ohne Kennung jede Sitzung auf diesem PC als eigene Gruppe (die Sitzung selbst und ihre Helfer), ohne `nachbarn` und `auftrag`.
   - Optional `?conversationId=<id>`: wählt in Antigravity die Konversation (sonst Standard aus Sidecar-Config / neuestem lokalen Swarm).
   - Optional `?leer=1`: liefert den Leer-Zustand (`aktiv: false`), hilfreich für Tests und Screenshots.
 - `GET /api/gesund` → `{ "ok": true, "quelle": "...", "zeitstempel": 1234567890 }`.

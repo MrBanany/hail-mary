@@ -2,7 +2,7 @@
  * Startet Hail Mary für Claude Code im Hintergrund und nennt die Adresse (für den Skill /hail-mary).
  * Läuft er schon, wird er weiter benutzt. Ohne Zuschauer beendet er sich nach 30 Minuten selbst.
  *
- * Aufruf: node starten.mjs [sitzungs-id]
+ * Aufruf: node starten.mjs [sitzungs-id], ohne Kennung zeigt es alle Sitzungen
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

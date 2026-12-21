@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beschreibeWerkzeug, erstelleQuelle } from '../sidecars/hail-mary/quellen/claude.mjs';
+import { beschreibeWerkzeug, erstelleQuelle, ersterName } from '../sidecars/hail-mary/quellen/claude.mjs';
 import { erstelleServer } from '../sidecars/hail-mary/main.mjs';
 import { BUDDEL_S, losbruch } from '../sidecars/hail-mary/public/buddeln.mjs';
 
@@ -70,7 +70,6 @@ describe('Claude-Quelle', () => {
       assert.equal(zustand('a2'), 'gestoppt');
       assert.deepEqual(daten.nachbarn, [{ id: NACHBAR, name: 'Webseite', aktivitaet: 'Schickt eine Nachricht', zustand: 'arbeitet', funk: 'toolu_7' }]);
       assert.equal(quelle.leseZustand({ conversationId: 'cccccccc-1111-2222-3333-444444444444' }).aktiv, false, 'nie eine fremde Sitzung zeigen');
-      assert.equal(quelle.leseZustand().schwarm.titel, 'Claude Code', 'ohne Kennung zählt die Sitzung mit Helfern');
       const nebenan = join(dir, 'p', `${NACHBAR}.jsonl`);
       vor(nebenan, 2);
       assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 1, 'arbeitet noch');
@@ -80,6 +79,59 @@ describe('Claude-Quelle', () => {
       assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 0, 'fertige Sitzungen fliegen weg');
       vor(join(dir, 'p', `${NACHBAR}.jsonl`), 20);
       assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 0, 'ruhende Sitzungen fliegen weiter');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('zeigt ohne Kennung alle Sitzungen als eigene Gruppen', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hail-mary-claude-'));
+    try {
+      mkdirSync(join(dir, 'p'));
+      const ende = zeile({ type: 'assistant', message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Fertig' }] } });
+      const neu = (nr, titel, log, min, helfer = false) => {
+        const id = `${nr}aaaaaaa-1111-2222-3333-444444444444`;
+        const datei = join(dir, 'p', `${id}.jsonl`);
+        writeFileSync(datei, zeile({ type: 'custom-title', customTitle: titel }) + log);
+        const d = new Date(Date.now() - min * 60e3);
+        utimesSync(datei, d, d);
+        if (!helfer) return;
+        const ordner = join(dir, 'p', id, 'subagents');
+        mkdirSync(ordner, { recursive: true });
+        writeFileSync(join(ordner, 'agent-a1.meta.json'), JSON.stringify({ description: 'Karte bauen' }));
+        writeFileSync(join(ordner, 'agent-a1.jsonl'), aufruf('Read', { file_path: '/x/y.md' }));
+      };
+      neu(1, 'Arbeitet', aufruf('Bash', { description: 'Baut' }), 0, true);
+      neu(2, 'Wartet auf Helfer', ende, 20, true);
+      neu(3, 'Gerade fertig', ende, 5);
+      neu(4, 'Lange fertig', ende, 20);
+
+      const daten = erstelleQuelle({ projekteDir: dir }).leseZustand();
+      assert.equal(daten.schwarm.titel, 'Alle Sitzungen');
+      assert.deepEqual(daten.gruppen.map((g) => g.titel).sort(), ['Arbeitet', 'Gerade fertig', 'Wartet auf Helfer']);
+      const zustand = (name) => daten.helfer.find((h) => h.name === name)?.zustand;
+      assert.equal(zustand('Arbeitet'), 'arbeitet');
+      assert.equal(zustand('Wartet auf Helfer'), 'wartet');
+      assert.equal(zustand('Gerade fertig'), 'wartet');
+      assert.equal(zustand('Lange fertig'), undefined);
+      const karten = daten.helfer.filter((h) => h.name.startsWith('Karte bauen'));
+      assert.deepEqual(karten.map((h) => h.name).sort(), ['Karte bauen', 'Karte bauen 2']);
+      assert.equal(new Set(karten.map((h) => h.gruppeId)).size, 2, 'jeder Helfer im Raum seiner Sitzung');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('findet einen Ersatznamen für Sitzungen ohne Titel', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hail-mary-claude-'));
+    try {
+      const datei = join(dir, 'a.jsonl');
+      const meta = zeile({ type: 'user', isMeta: true, cwd: 'C:\\spiele\\karte', message: { content: 'Intern' } });
+      writeFileSync(datei, meta + zeile({ type: 'user', message: { content: [{ type: 'text', text: '<b>Bau</b> eine Karte' }] } }));
+      assert.equal(ersterName(datei), 'Bau eine Karte');
+      writeFileSync(datei, meta);
+      assert.equal(ersterName(datei), 'karte');
+      assert.equal(ersterName(join(dir, 'fehlt.jsonl')), '');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
