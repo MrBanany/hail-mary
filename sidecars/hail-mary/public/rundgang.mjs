@@ -129,6 +129,8 @@ export function erstelleRundgang(eltern, { holePlan, holeStart, holeLeute, darf,
       gehe(punkteNach(plan, von, id, x), () => {
         vorher = von;
         g.raum = id;
+        // Die Person kann inzwischen ein paar Schritte gegangen sein
+        if (person?.wesen.gruppe) g.seite = Math.sign(person.wesen.gruppe.position.x - x) || 1;
         if (bleiben) wartet = person ? 6 : 3;
         else weiter();
       });
@@ -233,7 +235,7 @@ export function erstelleRundgang(eltern, { holePlan, holeStart, holeLeute, darf,
       const zurueck = THREE.MathUtils.smoothstep(p, 0.72, 1);
       const winkel = 1.2 + aus * (0.9 + q * 0.7) - vor * (2 + q * 0.75) - zurueck * (0.4 + q * 0.9);
       const [dx, dy] = [Math.cos(winkel) * seite * GLIED, Math.sin(winkel) * GLIED];
-      const dick = i < 3 ? 0.055 : 0.036 * (1 - q * 0.6);
+      const dick = i < 3 ? 0.07 : 0.052 * (1 - q * 0.6);
       obj.position.set(x + dx / 2, y + dy / 2, ort.z + 0.1);
       obj.rotation.z = Math.atan2(dy, dx);
       obj.scale.set(GLIED * 1.15, dick, dick);

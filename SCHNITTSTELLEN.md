@@ -112,6 +112,8 @@ Erlaubte Werte für `zustand` sind immer genau diese vier Strings:
   - `geschafft`: Texte der eigenen `[done]`-Meldungen.
   - `letzteNachrichten`: bis zu 5 neueste Pinnwand-Einträge von diesem Helfer oder an ihn (`@name`), neueste zuerst.
 - `nachrichten`: bis zu 20 neueste Pinnwand-Einträge des Swarms (älteste zuerst, aufsteigend nach `seq`).
+- `nachbarn` (nur Claude Code, sonst fehlt es): andere Sitzungen der letzten 10 Minuten, höchstens 4: `{ id, name, aktivitaet, zustand, funk }`. Sie fliegen als kleine Schiffe nebenher.
+- `funk`: ändert sich, wenn eine Sitzung einer anderen etwas schickt. Dann fliegt eine Kapsel.
 - `ereignis`: letzter Pinnwand-Vorfall `{ seq, typ: "pinnwand", helferId, textKurz }` oder `null`. Wenn sich `ereignis.seq` erhöht, schickt `app.mjs` das passende Wesen zur Pinnwand-Höhle.
 
 ### Leer-Zustand (`aktiv: false`)

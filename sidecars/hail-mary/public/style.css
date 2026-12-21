@@ -756,6 +756,7 @@ body {
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    color-scheme: dark;
     pointer-events: auto;
   }
   body #arbeitsliste li:nth-child(n + 6) {

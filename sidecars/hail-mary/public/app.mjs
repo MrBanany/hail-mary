@@ -273,6 +273,16 @@ const rundgang = erstelleRundgang(scene, {
   },
 });
 
+/** Ein Klick auf Astronaut oder Rocky: Die Kamera geht mit. */
+function begleiteGast(id) {
+  waehleWesen(null);
+  const folge = () => {
+    const p = rundgang.gaeste.get(id).gruppe.position;
+    return { x: p.x, y: p.y + 0.9, z: 0 };
+  };
+  bau.fokussierePunkt(folge(), 8, folge);
+}
+
 // Schilder der Bewohner in der Kabine, nur bei offener Kabine zu sehen
 const crewSchilder = new Map();
 function aktualisiereCrew(subagenten, chef) {
@@ -1046,7 +1056,7 @@ function aktualisiereLabels() {
   }
 
   // Nur aus der Nähe, von weitem stünden die Schilder den anderen im Weg
-  gleicheSchilderAb(rundgangSchilder, rundgang.gaeste, () => {});
+  gleicheSchilderAb(rundgangSchilder, rundgang.gaeste, begleiteGast);
   for (const [id, schild] of rundgangSchilder) {
     const { gruppe, unterwegs } = rundgang.gaeste.get(id);
     tmpKopfPos.copy(gruppe.position);
