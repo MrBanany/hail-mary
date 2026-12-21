@@ -44,6 +44,40 @@ describe('Claude-Quelle', () => {
     }
   });
 
+  it('erkennt Abbruch, lange Befehle, fremde Kennungen und andere Sitzungen', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hail-mary-claude-'));
+    try {
+      const NACHBAR = 'bbbbbbbb-1111-2222-3333-444444444444';
+      const helfer = join(dir, 'p', SITZUNG, 'subagents');
+      mkdirSync(helfer, { recursive: true });
+      const abbruch = zeile({ type: 'user', message: { content: [{ type: 'text', text: '[Request interrupted by user]' }] } });
+      const vor = (datei, min) => {
+        const d = new Date(Date.now() - min * 60e3);
+        utimesSync(datei, d, d);
+      };
+      writeFileSync(join(dir, 'p', `${SITZUNG}.jsonl`), aufruf('Bash', { description: 'Baut' }) + abbruch);
+      writeFileSync(join(dir, 'p', `${NACHBAR}.jsonl`), zeile({ type: 'custom-title', customTitle: 'Webseite' }) + zeile({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_7', name: 'SendMessage', input: { to: 'local_x' } }] } }));
+      for (const [id, log, min] of [['a1', aufruf('Bash', { description: 'Lang' }), 45], ['a2', abbruch, 1]]) {
+        writeFileSync(join(helfer, `agent-${id}.meta.json`), JSON.stringify({ description: id }));
+        writeFileSync(join(helfer, `agent-${id}.jsonl`), log);
+        vor(join(helfer, `agent-${id}.jsonl`), min);
+      }
+      const quelle = erstelleQuelle({ projekteDir: dir });
+      const daten = quelle.leseZustand({ conversationId: SITZUNG });
+      const zustand = (name) => daten.helfer.find((h) => h.name === name).zustand;
+      assert.equal(zustand('Claude'), 'wartet', 'mit Esc abgebrochen');
+      assert.equal(zustand('a1'), 'arbeitet', 'ein Befehl darf lange laufen');
+      assert.equal(zustand('a2'), 'gestoppt');
+      assert.deepEqual(daten.nachbarn, [{ id: NACHBAR, name: 'Webseite', aktivitaet: 'Schickt eine Nachricht', zustand: 'arbeitet', funk: 'toolu_7' }]);
+      assert.equal(quelle.leseZustand({ conversationId: 'cccccccc-1111-2222-3333-444444444444' }).aktiv, false, 'nie eine fremde Sitzung zeigen');
+      assert.equal(quelle.leseZustand().schwarm.titel, 'Claude Code', 'ohne Kennung zählt die Sitzung mit Helfern');
+      vor(join(dir, 'p', `${NACHBAR}.jsonl`), 20);
+      assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 0, 'ruhende Sitzungen fliegen weiter');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('bleibt ohne Sitzungen im Leer-Zustand und übersteht kaputte Adressen', () => {
     assert.equal(erstelleQuelle({ projekteDir: join(tmpdir(), 'gibt-es-nicht') }).leseZustand().aktiv, false);
     assert.equal(beschreibeWerkzeug('WebFetch', { url: 'kaputt' }), 'Liest eine Webseite');

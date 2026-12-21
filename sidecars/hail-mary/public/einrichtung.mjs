@@ -155,6 +155,17 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
   // --- Materialien: alles aus Kristall und Stein, warm beleuchtet ---
   const stein = (color, extra = {}) =>
     merkeDauer(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15, flatShading: true, ...extra }));
+  // Weiches Licht: hell in der Mitte, nach außen Bernstein, am Rand unsichtbar
+  const fensterLeinwand = erstelleCanvas(256, 256);
+  let fensterBild = null;
+  if (fensterLeinwand) {
+    const g = fensterLeinwand.ctx.createRadialGradient(128, 150, 6, 128, 128, 128);
+    for (const [ort, farbe] of [[0, '#ffe9bd'], [0.35, '#f6bf74'], [0.7, '#b9692f'], [0.9, 'rgba(96, 46, 22, 0.85)'], [1, 'rgba(60, 28, 16, 0)']]) g.addColorStop(ort, farbe);
+    fensterLeinwand.ctx.fillStyle = g;
+    fensterLeinwand.ctx.fillRect(0, 0, 256, 256);
+    fensterBild = merkeDauer(new THREE.CanvasTexture(fensterLeinwand.canvas));
+    fensterBild.colorSpace = THREE.SRGBColorSpace;
+  }
   const mat = {
     fels: stein(0xffffff, { vertexColors: true, roughness: 0.8, metalness: 0.05 }),
     basalt: stein(0x3a2a21),
@@ -172,6 +183,8 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
     bronzeHell: stein(0xb0753c, { roughness: 0.35, metalness: 0.45, emissive: 0x2a1406 }),
     quarz: stein(0xe6e0d6, { transparent: true, opacity: 0.72, emissive: 0x4a4038, roughness: 0.12 }),
     schein: merkeDauer(new THREE.MeshBasicMaterial({ color: 0xffc873 })),
+    fenster: merkeDauer(new THREE.MeshBasicMaterial({ map: fensterBild, transparent: true, depthWrite: false })),
+    fensterNacht: merkeDauer(new THREE.MeshBasicMaterial({ map: fensterBild, color: 0x8b6f63, transparent: true, depthWrite: false })),
     leiste: merkeDauer(new THREE.MeshBasicMaterial({ color: 0xe9bd84 })),
     leisteKuehl: merkeDauer(new THREE.MeshBasicMaterial({ color: 0xc98a48 })),
     holo: merkeDauer(new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false })),
@@ -423,6 +436,7 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
 
     namensschild(ziel, s, r);
     const werkzeug = {
+      ziel,
       s,
       mat,
       linien,
@@ -526,36 +540,26 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
     }
   }
 
-  function baueVorhang(s, w, r, a, b) {
-    // Rundes Licht und Saiten-Vorhang
+  /** Aufgebrochene Felsöffnung, dahinter sanftes warmes Licht. Nichts davor, damit Wesen und Tafel wirken. */
+  function baueFenster(ziel, s, w, r, a) {
     const [lx, ly] = [r.cx, r.floorY + LICHT_HOEHE];
-    s.dazu(new THREE.CircleGeometry(Math.min(1.35, a * 0.5), 28), r.typ === 'schlafhoehle' ? mat.glut : mat.schein, lx, ly, -1.62, { sx: 1.15 });
-    const saiten = Math.round(r.breite * 6);
-    for (let i = 0; i < saiten; i += 1) {
-      const u = (i / (saiten - 1)) * 2 - 1;
-      const x = r.cx + u * a * 0.72;
-      const oben = r.cy + b * (1 - Math.abs(u * 0.72) ** RUNDUNG) ** (1 / RUNDUNG) * 0.97;
-      const z = -1.42 + (w(i + 900) - 0.5) * 0.24;
-      s.dazu(new THREE.BoxGeometry(0.014 + w(i + 910) * 0.012, oben - r.floorY, 0.012), mat.bronzeHell, x, (oben + r.floorY) / 2, z);
-      for (let k = 0; k < Math.floor(w(i + 930) * 3.4); k += 1) s.dazu(new THREE.OctahedronGeometry(0.042, 0), mat.bronzeHell, x, r.floorY + 0.7 + w(i * 7 + k + 950) * (oben - r.floorY - 1), z, { sy: 2.4 });
-    }
-    for (let i = 0; i < 6; i += 1) s.dazu(new THREE.BoxGeometry(a * 1.4, 0.011, 0.011), mat.bronzeHell, r.cx, r.floorY + 0.55 + i * 0.36 + w(i + 980) * 0.12, -1.4, { rz: (w(i + 990) - 0.5) * 0.05 });
-
-    // Bronzescheibe mit dem Zeichen des Themas
-    const [sx, sy, sz] = [r.cx - a * 0.6, r.floorY + 2.3, -1.08];
-    s.dazu(new THREE.CylinderGeometry(0.44, 0.46, 0.07, 24), mat.bronze, sx, sy, sz, { rx: Math.PI / 2 });
-    for (const [gross, dick] of [[0.41, 0.03], [0.3, 0.014]]) s.dazu(new THREE.TorusGeometry(gross, dick, 5, 28), mat.bronzeHell, sx, sy, sz + 0.04);
-    for (let i = 0; i < 12; i += 1) s.dazu(new THREE.BoxGeometry(0.05, 0.03, 0.03), mat.bronzeHell, sx + Math.cos(i * 0.5236) * 0.355, sy + Math.sin(i * 0.5236) * 0.355, sz + 0.04, { rz: i * 0.5236 });
-    for (const linie of r.bereich?.zeichen ?? []) {
-      for (let i = 1; i < linie.length; i += 1) {
-        const [[x1, y1], [x2, y2]] = [linie[i - 1], linie[i]];
-        s.dazu(new THREE.BoxGeometry(Math.hypot(x2 - x1, y2 - y1) * 0.2 + 0.02, 0.028, 0.03), mat.schein, sx + (x1 + x2) * 0.1, sy + (y1 + y2) * 0.1, sz + 0.05, { rz: Math.atan2(y2 - y1, x2 - x1) });
-      }
+    const gross = Math.min(1.5, a * 0.56);
+    const licht = new THREE.Mesh(merkeTemp(new THREE.CircleGeometry(gross * 1.12, 32)), r.typ === 'schlafhoehle' ? mat.fensterNacht : mat.fenster);
+    licht.position.set(lx, ly, -1.62);
+    licht.scale.x = 1.15;
+    ziel.add(licht);
+    const n = 20;
+    for (let i = 0; i < n; i += 1) {
+      const winkel = ((i + w(i + 900) * 0.6) / n) * Math.PI * 2;
+      const weit = gross * (1.06 + w(i + 910) * 0.1);
+      const y = ly + Math.sin(winkel) * weit;
+      if (y < r.floorY) continue;
+      s.dazu(new THREE.DodecahedronGeometry(0.17 + w(i + 920) * 0.17, 0), i % 3 ? mat.boden : mat.basalt, lx + Math.cos(winkel) * weit * 1.15, y, -1.5 + w(i + 930) * 0.15, { rx: w(i + 940) * 6, ry: w(i + 950) * 6, sx: 1.3 });
     }
   }
 
-  // Kristallhöhle: aufgebrochener Steinrand mit Quarz, rundes goldenes Licht hinter einem Vorhang aus Saiten,
-  // geschnitzte Bronzescheibe, große Kristalle links und rechts und eine Steinbank mit dem Werkzeug des Themas
+  // Kristallhöhle: aufgebrochener Steinrand mit Quarz, eine Öffnung mit sanftem Licht,
+  // große Kristalle links und rechts und eine Steinbank mit dem Werkzeug des Themas
   function baueDruse(werkzeug, r, feld) {
     const { s, w } = werkzeug;
     const f = farbenVon(r.bereich ?? r.thema);
@@ -585,7 +589,7 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
     }
 
     if (r.typ === 'garten' || r.typ === 'ausguck') return;
-    if (r.typ !== 'pinnwand') baueVorhang(s, w, r, a, b);
+    if (r.typ !== 'pinnwand') baueFenster(werkzeug.ziel, s, w, r, a);
 
     // Große Kristalle, innen glüht ein heller Kern
     const gruppe = (seite, hoch, anzahl) => {
@@ -618,17 +622,29 @@ export function erstelleEinrichtung(elternGruppe = null, optionen = {}) {
     ctx.fillStyle = '#1a110b';
     ctx.fillRect(0, 0, 880, 80);
     ctx.fillStyle = `#${(r.bereich ?? r.thema).akzent.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(0, 0, 16, 80);
+    const zeichen = r.bereich?.zeichen;
+    ctx.fillRect(0, 0, zeichen ? 84 : 16, 80);
+    // Das Zeichen des Themas, dunkel auf seiner Farbe
+    ctx.strokeStyle = '#1a110b';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const linie of zeichen ?? []) {
+      ctx.beginPath();
+      for (const [x, y] of linie) ctx.lineTo(42 + x * 27, 40 - y * 27);
+      ctx.stroke();
+    }
     ctx.textBaseline = 'middle';
     ctx.font = '600 28px "Segoe UI", sans-serif';
     ctx.textAlign = 'right';
     const art = r.bereich?.name ?? r.thema.name;
     ctx.fillText(art, 856, 43);
-    const rest = 780 - ctx.measureText(art).width;
+    const links = zeichen ? 106 : 38;
+    const rest = 818 - links - ctx.measureText(art).width;
     ctx.textAlign = 'left';
     ctx.fillStyle = SCHIRM.text;
     ctx.font = '600 38px "Segoe UI", sans-serif';
-    ctx.fillText(kuerzeAufBreite(ctx, r.titel, rest), 38, 42);
+    ctx.fillText(kuerzeAufBreite(ctx, r.titel, rest), links, 42);
     const b = Math.min(3.5, r.breite * 0.72);
     const h = b / 11;
     const mesh = new THREE.Mesh(merkeTemp(new THREE.PlaneGeometry(b, h)), merkeTemp(new THREE.MeshBasicMaterial({ map: alsTextur(c) })));

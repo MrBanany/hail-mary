@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { EREIGNISSE } from './ereignisse.mjs';
 import { holeModell } from './laden.mjs';
 import { HINTERGRUND } from './hintergrund.mjs';
+import { erstelleHimmel } from './himmel.mjs';
 
 // Deterministischer Zufallsgenerator für reproduzierbare Formen und Sterne
 function erstelleZufall(seed = 1337) {
@@ -461,10 +462,11 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     return neu;
   }
 
-  function werfeKapsel(ziel, angekommen) {
+  /** Vom Hauptschiff zu ziel. Mit von startet sie woanders, etwa bei einem Begleitschiff. */
+  function werfeKapsel(ziel, angekommen, von = null) {
     // Mehrere Befehle auf einmal: schön nacheinander werfen
     const warten = Math.max(0, ...kapseln.filter((k) => k.flug).map((k) => KAPSEL_ABSTAND - k.flug.zeit));
-    holeKapsel().flug = { bahn: null, ziel, zeit: -warten, angekommen };
+    holeKapsel().flug = { bahn: null, ziel, zeit: -warten, angekommen, von };
   }
 
   function bewegeKapseln(dt) {
@@ -476,12 +478,12 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
       const { ziel } = flug;
       if (!flug.bahn) {
         hauptschiff.updateMatrixWorld();
-        const start = hauptschiff.localToWorld(new THREE.Vector3(10.2, 3.35, 1.8)); // Spitze des Greifarms
+        const start = flug.von?.clone() ?? hauptschiff.localToWorld(new THREE.Vector3(10.2, 3.35, 1.8)); // Spitze des Greifarms
         flug.bahn = new THREE.CubicBezierCurve3(
           start,
           new THREE.Vector3(start.x + 1.5, start.y + 3, 5.5),
           new THREE.Vector3(ziel.x + 3.5, ziel.y - 1, 5.5),
-          new THREE.Vector3(ziel.x, ziel.y, 1.2)
+          new THREE.Vector3(ziel.x, ziel.y, ziel.z ?? 1.2)
         );
       }
       // Sanft anstoßen, gleiten, sanft gefangen werden
@@ -504,7 +506,7 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     }
   }
 
-  // --- Hintergrund: Gasplanet und Nebel, in Blender gerendert ---
+  // --- Hintergrund: Nebel und Sterne, in Blender gerendert, davor der Planet ---
   const HINTERGRUND_FORM = 1.6;
   const matHintergrund = merkeDauerhaft(
     new THREE.MeshBasicMaterial({ color: 0xc4c4c4, depthTest: false, depthWrite: false, toneMapped: false })
@@ -524,11 +526,12 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
   hintergrund.frustumCulled = false;
   hintergrund.visible = false;
   gruppe.add(hintergrund);
+  const himmel = erstelleHimmel(gruppe, matHintergrund.color);
 
   /** Hält das Bild hinter allem und füllt immer das ganze Fenster. */
   function richteHintergrund(kamera) {
     const fern = Math.max(150, kamera.position.z + 70);
-    const h = 2 * fern * Math.tan((kamera.fov * Math.PI) / 360) * 1.12;
+    const h = 2 * fern * Math.tan((kamera.fov * Math.PI) / 360) * 1.3; // Rand für die Kamerafahrt
     const hoehe = Math.max(h, (h * kamera.aspect) / HINTERGRUND_FORM);
     hintergrund.scale.set(hoehe * HINTERGRUND_FORM, hoehe, 1);
     // Beim Hineinzoomen werden die Goldrippen durchsichtig, damit man in die Höhlen sieht
@@ -536,6 +539,7 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     matGold.visible = matGold.opacity > 0.01;
     matGold.depthWrite = matGold.opacity > 0.98;
     hintergrund.position.set(kamera.position.x * 0.8, kamera.position.y * 0.8, kamera.position.z - fern);
+    himmel.richte(kamera, fern, hoehe * HINTERGRUND_FORM);
   }
 
   const tonFarbe = new THREE.Color();
@@ -558,6 +562,7 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     wuchs.value = reduziert ? 1 : Math.min(1, wuchs.value + dt / 2.6);
     if (reduziert) return;
     zeitWert.value = zeit;
+    himmel.aktualisiere(zeit);
     strom.value = ereignis.art === 'strom' ? ereignis.staerke : 0;
     matGold.emissive.setRGB(0.042 + strom.value * 0.14, 0.013, 0.003);
     const sturm = ereignis.art === 'sturm' ? ereignis.staerke : 0;
@@ -580,6 +585,7 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
 
   function entsorge() {
     leereHuelle();
+    himmel.entsorge();
     while (himmelGruppe.children.length > 0) {
       himmelGruppe.remove(himmelGruppe.children[0]);
     }

@@ -29,7 +29,7 @@ claude plugin marketplace add MrBanany/hail-mary
 claude plugin install hail-mary@hail-mary
 ```
 
-Dann einen neuen Chat öffnen und `/hail-mary` schreiben.
+Dann einen neuen Chat öffnen und `/hail-mary` schreiben (oder „öffne Hail Mary“).
 
 ### Google Antigravity
 
@@ -57,6 +57,8 @@ Dann Antigravity neu starten, einen Swarm mit `/swarm` starten und „öffne Hai
 Ohne KI, mit einem erfundenen Schwarm:
 
 ```
+git clone https://github.com/MrBanany/hail-mary
+cd hail-mary
 node vorschau.mjs
 ```
 

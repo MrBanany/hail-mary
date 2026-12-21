@@ -205,8 +205,9 @@ export function erstelleKabine(hauptschiff) {
   astronaut.gruppe.position.set(MITTE_X, BODEN, -0.28);
   innen.add(astronaut.gruppe);
 
-  // Der Roller: immer in seiner Kugel, mit einem sanften Schein drumherum
-  const roller = erstelleWesen({ id: '__roller__', name: 'Roller', zustand: 'fertig', immerKugel: true });
+  // Rocky: immer in seiner Kugel, mit einem sanften Schein drumherum
+  const roller = erstelleWesen({ id: '__roller__', name: 'Rocky', zustand: 'fertig', immerKugel: true });
+  const rocky = { name: 'Rocky', zustand: 'fertig', text: 'schaut sich um' };
   roller.setzeGroesse(0.95);
   roller.setzePosition(amBoden(MITTE_X + 0.4));
   const rollerPlatz = new THREE.Group();
@@ -227,8 +228,10 @@ export function erstelleKabine(hauptschiff) {
       const x = HALTE[halt];
       halt = (halt + 1) % HALTE.length;
       rollt = true;
+      rocky.text = 'rollt herum';
       roller.laufePfad([amBoden(x)], () => {
         rollt = false;
+        rocky.text = x === FERNROHR_X ? 'schaut durchs Fernrohr' : 'schaut dem Astronauten zu';
         rollerWeiter = zeitJetzt + (x === FERNROHR_X ? 7 : 3.5);
         // Am Fernrohr schaut er zu den anderen hinüber, sonst winkt ihm der Astronaut zu
         if (x === FERNROHR_X) roller.spieleEinlage('gucken');
@@ -248,9 +251,10 @@ export function erstelleKabine(hauptschiff) {
     if (geaendert) maleMitte();
     const pilot = { id: '__pilot__', name: 'Hauptsitzung', aktivitaet: chef?.aktivitaet || 'arbeitet', zustand: [chef, ...liste].some((a) => a?.zustand === 'arbeitet') ? 'arbeitet' : 'wartet' };
     crew.set(pilot.id, { wesen: astronaut, daten: pilot, platz: -1 });
+    crew.set('__rocky__', { wesen: roller, daten: rocky, platz: -1 });
     const neu = liste.slice(0, PLAETZE.length);
     for (const [id, e] of crew) {
-      if (id === pilot.id || neu.some((a) => a.id === id)) continue;
+      if (e.platz < 0 || neu.some((a) => a.id === id)) continue;
       bewohner.remove(e.wesen.gruppe);
       e.wesen.entsorge();
       crew.delete(id);
@@ -297,7 +301,7 @@ export function erstelleKabine(hauptschiff) {
       }
     }
     bewegeRoller(dt, zeit, reduziert);
-    for (const e of crew.values()) e.wesen.aktualisiere(dt, zeit, reduziert);
+    for (const e of crew.values()) if (e.wesen !== roller) e.wesen.aktualisiere(dt, zeit, reduziert);
     if (reduziert) return;
     if (zeit - bildZeit > 0.6) {
       bildZeit = zeit;
@@ -313,8 +317,8 @@ export function erstelleKabine(hauptschiff) {
 
   function entsorge() {
     for (const e of crew.values()) e.wesen.entsorge();
+    if (!crew.has('__rocky__')) roller.entsorge();
     crew.clear();
-    roller.entsorge();
     schein.material.map?.dispose();
     schein.material.dispose();
     innen.traverse((o) => o.geometry?.dispose());

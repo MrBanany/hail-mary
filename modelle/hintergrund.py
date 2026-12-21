@@ -1,4 +1,4 @@
-"""Rendert den Hintergrund (Gasplanet, Nebel) in Blender und schreibt public/hintergrund.mjs.
+"""Rendert Nebel und Sterne, dazu die Landkarten von Planet und Wolken, und schreibt public/hintergrund.mjs.
   blender --background --factory-startup --python modelle/hintergrund.py
 """
 import base64, math
@@ -76,57 +76,6 @@ for menge, radius, kraft in ((150, 0.13, 1.6), (75, 0.085, 2.6), (24, 0.04, 5.0)
 b.links.new(summe, bg.inputs[0])
 
 
-def kugel(radius, ort, mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=256, ring_count=128, radius=radius, location=ort)
-    o = bpy.context.object
-    bpy.ops.object.shade_smooth()
-    o.data.materials.append(mat)
-    o.visible_shadow = False
-    return o
-
-
-# Gasplanet: verwirbelte Bänder in gedämpftem Grün mit Ocker
-mat = bpy.data.materials.new("Planet")
-mat.use_nodes = True
-b = mat.node_tree
-b.nodes.clear()
-co = knoten(b, "ShaderNodeTexCoord")
-n1 = knoten(b, "ShaderNodeTexNoise", Scale=1.7, Detail=5.0, Distortion=1.6)
-m1 = knoten(b, "ShaderNodeMixRGB", blend_type="LINEAR_LIGHT")
-m1.inputs[0].default_value = 0.3
-ma = knoten(b, "ShaderNodeMapping")
-ma.inputs["Scale"].default_value = (0.5, 0.5, 4.2)
-n2 = knoten(b, "ShaderNodeTexNoise", Scale=1.5, Detail=10.0, Roughness=0.62, Distortion=1.1)
-ra = rampe(b, [(0.26, "12302f"), (0.40, "2f6a52"), (0.50, "6fa06a"), (0.57, "c3b26c"), (0.64, "b9763f"), (0.72, "5a4a34"), (0.82, "1f4a42")])
-di = knoten(b, "ShaderNodeBsdfDiffuse")
-aus = knoten(b, "ShaderNodeOutputMaterial")
-for x, y in ((co.outputs["Object"], n1.inputs["Vector"]), (co.outputs["Object"], m1.inputs[1]), (n1.outputs[1], m1.inputs[2]), (m1.outputs[0], ma.inputs[0]),
-             (ma.outputs[0], n2.inputs["Vector"]), (n2.outputs[0], ra.inputs[0]), (ra.outputs[0], di.inputs[0]), (di.outputs[0], aus.inputs[0])):
-    b.links.new(x, y)
-planet = kugel(3.0, (2.3, 0, -3.0), mat)
-planet.rotation_euler = (0.35, 0.42, 0.6)
-
-# Dünne Atmosphäre: leuchtet nur am Rand
-mat = bpy.data.materials.new("Luft")
-mat.use_nodes = True
-b = mat.node_tree
-b.nodes.clear()
-lw = knoten(b, "ShaderNodeLayerWeight", Blend=0.5)
-ra = rampe(b, [(0.0, "000000"), (0.55, "000000"), (0.86, "6fb39a"), (1.0, "000000")])
-di = knoten(b, "ShaderNodeBsdfDiffuse")
-tr = knoten(b, "ShaderNodeBsdfTransparent")
-ad = knoten(b, "ShaderNodeAddShader")
-aus = knoten(b, "ShaderNodeOutputMaterial")
-for x, y in ((lw.outputs["Facing"], ra.inputs[0]), (ra.outputs[0], di.inputs[0]), (di.outputs[0], ad.inputs[0]), (tr.outputs[0], ad.inputs[1]), (ad.outputs[0], aus.inputs[0])):
-    b.links.new(x, y)
-kugel(3.09, (2.3, 0, -3.0), mat)
-
-l = bpy.data.lights.new("Sonne", "SUN")
-l.energy, l.color, l.angle = 1.15, (1.0, 0.93, 0.8), 0.05
-o = bpy.data.objects.new("Sonne", l)
-o.rotation_euler = (math.radians(38), math.radians(52), 0)
-sz.collection.objects.link(o)
-
 cam = bpy.data.cameras.new("c")
 cam.type, cam.ortho_scale = "ORTHO", 8.0
 o = bpy.data.objects.new("c", cam)
@@ -139,8 +88,60 @@ sz.render.resolution_x, sz.render.resolution_y = 1920, 1200
 sz.view_settings.view_transform = "Standard"
 sz.render.image_settings.file_format = "JPEG"
 sz.render.image_settings.quality = 82
-bild = HIER / "vorschau" / "hintergrund.jpg"
-sz.render.filepath = str(bild)
-bpy.ops.render.render(write_still=True)
-ZIEL.write_text("// Erzeugt von modelle/hintergrund.py in Blender.\nexport const HINTERGRUND = 'data:image/jpeg;base64," + base64.b64encode(bild.read_bytes()).decode() + "';\n", encoding="utf-8", newline="\n")
-print("Bild:", bild.stat().st_size // 1024, "KB")
+VORSCHAU = HIER / "vorschau"
+VORSCHAU.mkdir(exist_ok=True)
+zeilen = []
+
+
+def rendere(name, breite, hoehe, guete, grau=False):
+    sz.render.resolution_x, sz.render.resolution_y = breite, hoehe
+    sz.render.image_settings.quality = guete
+    sz.render.image_settings.color_mode = "BW" if grau else "RGB"
+    bild = VORSCHAU / f"{name.lower()}.jpg"
+    sz.render.filepath = str(bild)
+    bpy.ops.render.render(write_still=True)
+    zeilen.append(f"export const {name} = 'data:image/jpeg;base64,{base64.b64encode(bild.read_bytes()).decode()}';\n")
+    print(name, bild.stat().st_size // 1024, "KB")
+
+
+rendere("HINTERGRUND", 1920, 1200, 80)
+
+# Landkarten: eine Panorama-Kamera mitten in einer Kugel, deren Farbe nahtlos im Raum entsteht
+cam.type = "PANO"
+for ziel in (cam, getattr(cam, "cycles", None)):
+    if hasattr(ziel, "panorama_type"):
+        ziel.panorama_type = "EQUIRECTANGULAR"
+        break
+o.location = (0, 0, 0)
+sz.cycles.samples = 12
+bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64, radius=1)
+kugel = bpy.context.object
+
+
+def karte(name, streckung, masstab, verzerrung, stufen, *groesse):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    b = mat.node_tree
+    b.nodes.clear()
+    co = knoten(b, "ShaderNodeTexCoord")
+    n1 = knoten(b, "ShaderNodeTexNoise", Scale=2.1, Detail=4.0, Distortion=1.4)
+    m1 = knoten(b, "ShaderNodeMixRGB", blend_type="LINEAR_LIGHT")
+    m1.inputs[0].default_value = verzerrung
+    ma = knoten(b, "ShaderNodeMapping")
+    ma.inputs["Scale"].default_value = streckung
+    n2 = knoten(b, "ShaderNodeTexNoise", Scale=masstab, Detail=12.0, Roughness=0.6, Distortion=1.0)
+    ra = rampe(b, stufen)
+    em = knoten(b, "ShaderNodeEmission")
+    aus = knoten(b, "ShaderNodeOutputMaterial")
+    for x, y in ((co.outputs["Object"], n1.inputs["Vector"]), (co.outputs["Object"], m1.inputs[1]), (n1.outputs[1], m1.inputs[2]), (m1.outputs[0], ma.inputs[0]),
+                 (ma.outputs[0], n2.inputs["Vector"]), (n2.outputs[0], ra.inputs[0]), (ra.outputs[0], em.inputs[0]), (em.outputs[0], aus.inputs[0])):
+        b.links.new(x, y)
+    kugel.data.materials.clear()
+    kugel.data.materials.append(mat)
+    rendere(name, *groesse)
+
+
+# Verwirbelte Bänder: tiefes Petrol, Jadegrün, Creme und ein wenig Ocker
+karte("PLANET", (0.7, 0.7, 4.6), 1.5, 0.26, [(0.24, "0c2a35"), (0.37, "17504f"), (0.46, "3a8a6c"), (0.53, "8cbf8e"), (0.58, "ece2b8"), (0.63, "c98d55"), (0.70, "4c7a5c"), (0.82, "123a40")], 2560, 1280, 84)
+karte("WOLKEN", (1.0, 1.0, 2.6), 2.6, 0.32, [(0.46, "000000"), (0.60, "9a9a9a"), (0.72, "ffffff")], 1536, 768, 80, True)
+ZIEL.write_text("// Erzeugt von modelle/hintergrund.py in Blender.\n" + "".join(zeilen), encoding="utf-8", newline="\n")

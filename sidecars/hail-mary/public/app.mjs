@@ -199,27 +199,63 @@ const hauptSchild = erstelleLabelElement({ id: '__hauptschiff__' }, () => {
 hauptSchild.nameEl.textContent = 'Hauptschiff';
 hauptSchild.labelEl.title = 'Klick: reinschauen';
 function zeigeKabine() {
-  const m = kabine.mitte(tmpKopfPos);
-  bau.fokussierePunkt({ x: m.x, y: m.y - 0.45, z: m.z }, 3);
+  const folge = () => {
+    const m = kabine.mitte(tmpKopfPos);
+    return { x: m.x, y: m.y - 0.45, z: m.z };
+  };
+  bau.fokussierePunkt(folge(), 3, folge);
+}
+
+/** Zu jedem Eintrag (id -> { daten }) genau ein Schild mit Name und Tätigkeit. */
+function gleicheSchilderAb(schilder, eintraege, beiKlick) {
+  for (const [id, schild] of schilder) {
+    if (eintraege.has(id)) continue;
+    schild.labelEl.remove();
+    schilder.delete(id);
+  }
+  for (const [id, { daten }] of eintraege) {
+    if (!schilder.has(id)) schilder.set(id, erstelleLabelElement({ id }, () => beiKlick(id)));
+    const schild = schilder.get(id);
+    schild.labelEl.classList.add('crew');
+    schild.nameEl.textContent = daten.name;
+    schild.aufgabeEl.textContent = daten.text || (daten.zustand === 'arbeitet' ? daten.aktivitaet : ZUSTAND_TEXT[daten.zustand]);
+    schild.punktEl.className = `status-punkt zustand-${daten.zustand}`;
+  }
+}
+
+// Andere Sitzungen als kleine Schiffe nebenan. Reden sie miteinander, fliegt eine Kapsel hinüber.
+const bootSchilder = new Map();
+const letzterFunk = new Map();
+function zeigeBoot(id) {
+  waehleWesen(null);
+  let ort = { x: 0, y: 0, z: 0 };
+  const folge = () => {
+    const p = bau.begleiter.schiffe.get(id)?.gruppe.position;
+    if (p) ort = { x: p.x, y: p.y - 0.45, z: p.z };
+    return ort;
+  };
+  bau.fokussierePunkt(folge(), 20, folge);
+}
+function aktualisiereBegleiter(liste, funk) {
+  bau.begleiter.setzeListe(liste);
+  const funkt = (id, stand) => {
+    const neu = letzterFunk.has(id) && stand && letzterFunk.get(id) !== stand;
+    letzterFunk.set(id, stand);
+    return neu && !bewegungReduziert;
+  };
+  const erstes = bau.begleiter.schiffe.get(liste[0]?.id)?.gruppe.position;
+  if (funkt('', funk) && erstes) bau.werfeKapsel(erstes.clone(), () => {});
+  for (const n of liste) {
+    const boot = bau.begleiter.schiffe.get(n.id);
+    if (funkt(n.id, n.funk) && boot) bau.werfeKapsel(bau.hauptschiff.position.clone(), () => {}, boot.gruppe.position);
+  }
 }
 
 // Schilder der Bewohner in der Kabine, nur bei offener Kabine zu sehen
 const crewSchilder = new Map();
 function aktualisiereCrew(liste, chef) {
   kabine.setzeCrew(liste, chef);
-  for (const [id, schild] of crewSchilder) {
-    if (kabine.crew.has(id)) continue;
-    schild.labelEl.remove();
-    crewSchilder.delete(id);
-  }
-  for (const [id, { daten }] of kabine.crew) {
-    if (!crewSchilder.has(id)) crewSchilder.set(id, erstelleLabelElement({ id }, zeigeKabine));
-    const schild = crewSchilder.get(id);
-    schild.labelEl.classList.add('crew');
-    schild.nameEl.textContent = daten.name;
-    schild.aufgabeEl.textContent = daten.zustand === 'arbeitet' ? daten.aktivitaet : ZUSTAND_TEXT[daten.zustand];
-    schild.punktEl.className = `status-punkt zustand-${daten.zustand}`;
-  }
+  gleicheSchilderAb(crewSchilder, kabine.crew, zeigeKabine);
   const aktiv = liste.filter((a) => a.zustand === 'arbeitet').length;
   hauptText = aktiv ? `${aktiv} ${aktiv === 1 ? 'Subagent arbeitet' : 'Subagenten arbeiten'}` : '';
   zeigeHauptText();
@@ -344,6 +380,21 @@ function planeWege() {
   e.wesen.laufePfad([{ x: raum.cx + seite * raum.breite * 0.24, y: raum.floorY, z: 0.4 }], () => e.wesen.spieleEinlage(eineAus(['trommeln', 'gucken', 'kratzen']), seite));
 }
 
+// Wer nur zuschaut, bekommt Kino: Nach einer Weile ohne Maus und Tasten treten Schilder und Leisten zurück
+let letzteEingabe = 0;
+for (const art of ['pointermove', 'pointerdown', 'wheel', 'keydown']) {
+  window.addEventListener(art, () => {
+    letzteEingabe = gesamtZeit;
+    document.body.classList.remove('kino');
+    bau.setzeKino(false);
+  }, { passive: true });
+}
+function pruefeKino() {
+  if (gesamtZeit - letzteEingabe < 10 || ausgewaehlteId) return;
+  document.body.classList.add('kino');
+  bau.setzeKino(true);
+}
+
 let kapselnUnterwegs = 0;
 
 /** Das Hauptschiff wirft eine Kapsel. Der Empfänger fängt sie und liest vor, danach gilt wieder sein echter Zustand. */
@@ -384,9 +435,9 @@ const festeEinlage = new URLSearchParams(window.location.search).get('einlage');
 let naechsteEinlage = 4;
 function planeEinlage() {
   if (bewegungReduziert || gesamtZeit < naechsteEinlage) return;
-  // Meist wird ruhig gearbeitet, einmal pro Minute ist kurz Quatschphase
-  const quatsch = gesamtZeit % 60 > 44;
-  naechsteEinlage = gesamtZeit + (quatsch ? Math.max(0.6, 2 - wesenMap.size * 0.05) : Math.max(1.5, 5 - wesenMap.size * 0.15));
+  // Meist wird ruhig gearbeitet, alle anderthalb Minuten ist kurz Quatschphase
+  const quatsch = gesamtZeit % 90 > 76;
+  naechsteEinlage = gesamtZeit + (quatsch ? Math.max(1, 2.5 - wesenMap.size * 0.05) : Math.max(2.2, 6 - wesenMap.size * 0.15));
   const wach = [...wesenMap.values()].filter((e) => !e.liest && !e.zurueckAb && !e.graebtAb && e.daten.zustand !== 'gestoppt');
   // Wer fertig ist, hat Freizeit und kommt öfter dran
   if (festeEinlage) return wach.forEach((e) => e.wesen.spieleEinlage(festeEinlage));
@@ -481,22 +532,36 @@ function kurzeNachricht(text) {
   return rein.length > 110 ? `${rein.slice(0, 110).replace(/\s+\S*$/, '')} …` : rein;
 }
 
-// Schmales Seitenfenster: dort ist über den Wesen kein Platz, also steht oben, wer woran arbeitet
+// Die Übersicht am Rand: wer hat welche Aufgabe und was passiert dort gerade. Ein Klick fliegt hin.
+let listenStand = '';
 function aktualisiereArbeitsliste(helferListe) {
   const zeilen = helferListe
     .filter((h) => h.zustand === 'arbeitet' || h.zustand === 'fertig')
     .sort((a, b) => (a.zustand > b.zustand) - (a.zustand < b.zustand))
-    .slice(0, 5)
-    .map((h) => {
-      const li = document.createElement('li');
-      const punkt = document.createElement('span');
-      punkt.className = `status-punkt zustand-${h.zustand}`;
-      const name = document.createElement('b');
-      name.textContent = h.name || h.id;
-      li.append(punkt, name, ` ${(h.zustand === 'arbeitet' && h.aktivitaet) || arbeitsText(h)}`);
-      return li;
-    });
-  arbeitslisteEl.replaceChildren(...zeilen);
+    .map((h) => ({ id: h.id, name: h.name || h.id, zustand: h.zustand, aufgabe: h.aufgabeVoll || h.aufgabeKurz || '', gerade: h.zustand === 'arbeitet' ? h.aktivitaet || 'Denkt nach' : '✓ fertig' }));
+  const stand = JSON.stringify(zeilen);
+  if (stand === listenStand) return;
+  listenStand = stand;
+  const fokus = document.activeElement?.closest('#arbeitsliste') ? document.activeElement.dataset.id : null;
+  const teil = (tag, klasse, text) => {
+    const e = document.createElement(tag);
+    e.className = klasse;
+    e.textContent = text;
+    return e;
+  };
+  arbeitslisteEl.replaceChildren(...zeilen.map((z) => {
+    const knopf = teil('button', 'crew-zeile', '');
+    knopf.type = 'button';
+    knopf.dataset.id = z.id;
+    knopf.title = z.aufgabe;
+    knopf.append(teil('span', `status-punkt zustand-${z.zustand}`, ''), teil('b', '', z.name), teil('span', 'crew-gerade', z.gerade));
+    if (z.aufgabe !== z.name) knopf.append(teil('span', 'crew-aufgabe', z.aufgabe));
+    knopf.addEventListener('click', () => waehleWesen(z.id));
+    const li = document.createElement('li');
+    li.append(knopf);
+    return li;
+  }));
+  if (fokus) [...arbeitslisteEl.querySelectorAll('button')].find((b) => b.dataset.id === fokus)?.focus({ preventScroll: true });
 }
 
 /** Was jemand in diesem Moment tut, für die Karte nach einem Klick. */
@@ -661,13 +726,14 @@ function verarbeiteZustand(daten) {
   letzterZustand = daten;
   versteckeFehler();
   aktualisiereKopfzeile(daten);
+  aktualisiereBegleiter(Array.isArray(daten.nachbarn) ? daten.nachbarn : [], daten.funk);
   aktualisiereCrew(Array.isArray(daten.subagenten) ? daten.subagenten : [], daten.helfer?.find((h) => h.rolle === 'koordinator'));
 
   // Leer-Zustand
   if (!daten.aktiv) {
     waehleWesen(null);
     entferneAlleSwarmWesen();
-    arbeitslisteEl.replaceChildren();
+    aktualisiereArbeitsliste([]);
 
     const leer = bau.aktualisiereLayout([]);
     if (leer !== aktiveKammern) bau.zeigeAlles();
@@ -899,6 +965,7 @@ function aktualisiereLabels() {
     eintrag.wesen.holeKopfPosition(tmpKopfPos);
     // Von weitem steht der Name über dem Bildschirm statt darauf
     if (camera.position.z >= 15 && eintrag.schirm.gruppe.visible) tmpKopfPos.y = Math.max(tmpKopfPos.y, eintrag.schirm.gruppe.position.y + 0.62 * eintrag.schirm.gruppe.scale.y);
+    if (eintrag.daten.rolle === 'koordinator') tmpKopfPos.y += 1.1; // sonst verdeckt es die Tafeln im Kommandoraum
     tmpKopfPos.project(camera);
 
     const sichtbar =
@@ -951,6 +1018,16 @@ function aktualisiereLabels() {
     gruppe.parent.localToWorld(tmpKopfPos.copy(gruppe.position).setY(gruppe.position.y + (oben ? 2.7 : -0.5))).project(camera);
     schild.labelEl.style.transform =
       `translate(${((tmpKopfPos.x * 0.5 + 0.5) * breite).toFixed(1)}px, ${Math.max(oben ? 62 : 0, (-tmpKopfPos.y * 0.5 + 0.5) * hoehe).toFixed(1)}px) translate(-50%, ${oben ? -100 : 0}%)`;
+  }
+
+  gleicheSchilderAb(bootSchilder, bau.begleiter.schiffe, zeigeBoot);
+  for (const [id, schild] of bootSchilder) {
+    tmpKopfPos.copy(bau.begleiter.schiffe.get(id).gruppe.position);
+    tmpKopfPos.y += 4;
+    tmpKopfPos.project(camera);
+    const da = !kabine.istOffen() && Math.abs(tmpKopfPos.x) < 1.05 && Math.abs(tmpKopfPos.y) < 1.05;
+    schild.labelEl.style.display = da ? '' : 'none';
+    schild.labelEl.style.transform = `translate(${((tmpKopfPos.x * 0.5 + 0.5) * breite).toFixed(1)}px, ${((-tmpKopfPos.y * 0.5 + 0.5) * hoehe).toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   // Feste Reihenfolge nach Name: Das Atmen der Wesen darf die Schilder nicht umsortieren.
@@ -1083,6 +1160,7 @@ function schleife(jetztMs) {
   if (!bewegungReduziert) aktualisiereEffekte(dt);
   planeEinlage();
   planeWege();
+  pruefeKino();
   for (const eintrag of wesenMap.values()) {
     eintrag.schirm.aktualisiere(gesamtZeit, bewegungReduziert);
     eintrag.wesen.aktualisiere(dt, gesamtZeit, bewegungReduziert);

@@ -240,6 +240,9 @@ body {
   text-overflow: ellipsis;
   text-shadow: 0 1px 4px #000;
 }
+#arbeitsliste li:nth-child(n + 6) {
+  display: none;
+}
 
 #arbeitsliste b {
   color: var(--text);
@@ -694,4 +697,74 @@ body {
 #detail-aktivitaet {
   font-weight: 600;
   color: #ffd79a;
+}
+
+/* Kino: Schaut man nur zu, treten Schilder und Leisten langsam zurück. Jede Mausbewegung holt sie wieder. */
+#kopf,
+#arbeitsliste,
+#hinweis-leiste,
+.wesen-label {
+  transition: opacity 0.4s ease;
+}
+.kino #kopf,
+.kino #arbeitsliste {
+  opacity: 0.45;
+  transition-duration: 2.5s;
+}
+.kino #hinweis-leiste,
+.kino .wesen-label:not(.sendet, .ausgewaehlt, :focus-visible) {
+  opacity: 0;
+  transition-duration: 2.5s;
+}
+
+/* Übersicht: Name und was gerade passiert, darunter leise die Aufgabe */
+.crew-zeile {
+  display: block;
+  width: 100%;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.crew-zeile:hover,
+.crew-zeile:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+.crew-gerade {
+  margin-left: 6px;
+  color: #ffd79a;
+}
+.crew-aufgabe {
+  display: none;
+}
+@media (min-width: 561px) {
+  body #arbeitsliste {
+    width: min(300px, 30vw);
+    max-height: 40vh;
+    padding: 6px 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    pointer-events: auto;
+  }
+  body #arbeitsliste li:nth-child(n + 6) {
+    display: block;
+  }
+  .crew-aufgabe {
+    display: block;
+    margin-left: 13px;
+    font-size: 11px;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

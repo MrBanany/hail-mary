@@ -181,7 +181,12 @@ export function erstelleQuelle(optionen = {}) {
       ].map(([name, aktivitaet], i) => ({ id: `sub-${i}`, name, aktivitaet, zustand: phaseIndex > i + 2 ? 'fertig' : 'arbeitet' }));
       // Jeder macht alle paar Sekunden den nächsten Schritt
       const helfer = zustand.helfer.map((h, i) => (h.zustand === 'arbeitet' ? { ...h, aktivitaet: SCHRITTE[(i + Math.floor(jetzt / 7000 + i * 0.37)) % SCHRITTE.length] } : h));
-      return { ...zustand, helfer, subagenten: phaseIndex > 0 ? subagenten : [] };
+      // Zwei andere Sitzungen fliegen nebenher und schicken sich ab und zu etwas
+      const nachbarn = [
+        ['Webseite bauen', 'Bearbeitet index.html'],
+        ['Notizen aufräumen', 'Liest Übersicht.md'],
+      ].slice(0, phaseIndex).map(([name, aktivitaet], i) => ({ id: `nachbar-${i}`, name, aktivitaet, zustand: 'arbeitet', funk: i ? '' : `n${phaseIndex}` }));
+      return { ...zustand, helfer, subagenten: phaseIndex > 0 ? subagenten : [], nachbarn, funk: `f${phaseIndex}` };
     },
     stoppe() {},
   };

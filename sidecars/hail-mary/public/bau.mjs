@@ -3,6 +3,7 @@ import { erstelleBuddeln } from './buddeln.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import { erstelleSchiff } from './schiff.mjs';
 import { EREIGNISSE, erstelleEreignisse } from './ereignisse.mjs';
+import { erstelleBegleiter } from './begleiter.mjs';
 import { NOTFAELLE, erstelleNotfaelle } from './notfall.mjs';
 import { erstelleEinrichtung } from './einrichtung.mjs';
 import { erstelleLicht } from './licht.mjs';
@@ -118,18 +119,24 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
   const notfaelle = erstelleNotfaelle(wurzel, schiff.hauptschiff, () => raeumeListe.filter((r) => r.typ === 'gruppe' || r.typ === 'garten'), NOTFAELLE[optionen.notfall] ? optionen.notfall : null, schiff.befall, () => fluegel);
   let fluegel = { x: 12, y: 5 }; // wo die Mikroben das Schiff anfressen
   let notfall = { art: null };
+  const begleiter = erstelleBegleiter(wurzel, () => bauGrenzen);
+  let folgt = null; // liefert den Punkt, an dem die Kamera gerade dranbleibt
+  let kinoAn = false;
+  let kino = 0; // 0..1: Schaut nur jemand zu, fährt die Kamera weiter und näher
 
   // Weit herausgezoomt: nur das Schiff zeigen, keine Schilder
   const istWeit = () => aktuellDist > uebersichtDist * 1.45;
 
   function wendeKameraAn() {
     // Schwebende Kamera: ruhiges Gleiten auf zwei verschieden langen Bahnen
-    const x = Math.sin(schwebeZeit * 0.13) * aktuellDist * 0.045;
-    const y = Math.sin(schwebeZeit * 0.19 + 1) * aktuellDist * 0.025;
+    const weite = kino * (istFokussiert ? 0.25 : 1);
+    const x = Math.sin(schwebeZeit * 0.13) * aktuellDist * (0.045 + weite * 0.09);
+    const y = Math.sin(schwebeZeit * 0.19 + 1) * aktuellDist * (0.025 + weite * 0.03);
+    const naeher = weite * (0.5 - 0.5 * Math.cos(schwebeZeit * 0.08)) * 0.2;
     // Zieht der große Strom vorbei, geht die Kamera nah heran und fährt langsam mit
     const mit = ereignis.art === 'strom' && !istFokussiert ? ereignis.staerke : 0;
     const fahrt = mit * (0.5 - ereignis.verlauf) * aktuellDist * 0.34;
-    camera.position.set(aktuellTarget.x + x + fahrt, aktuellTarget.y + aktuellDist * 0.03 + y, aktuellDist * (1 - mit * 0.2));
+    camera.position.set(aktuellTarget.x + x + fahrt, aktuellTarget.y + aktuellDist * 0.03 + y, aktuellDist * (1 - mit * 0.2 - naeher));
     camera.lookAt(aktuellTarget.x + x * 0.12 + fahrt, aktuellTarget.y + y * 0.3, 0);
     // Im Sturm schaukelt alles sanft
     const sturm = ereignis.art === 'sturm' ? ereignis.staerke : 0;
@@ -140,6 +147,7 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
 
   function zeigeAlles(sofort = false) {
     istFokussiert = false;
+    folgt = null;
     berechneUebersicht();
     zielTarget.copy(uebersichtMitte);
     zielDist = uebersichtDist;
@@ -151,9 +159,11 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     }
   }
 
-  function fokussierePunkt(pos, breiteWelt = 0) {
+  /** folge liefert den Punkt jedes Bild neu, für alles, was sich bewegt. */
+  function fokussierePunkt(pos, breiteWelt = 0, folge = null) {
     if (!pos) return;
     istFokussiert = true;
+    folgt = folge;
     zielTarget.set(pos.x, pos.y + 0.45, 0);
     const aspect = Math.max(0.3, breite / Math.max(1, hoehe));
     zielDist = aspect < 0.85 ? 14.5 : 10.2;
@@ -194,6 +204,7 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     const faktor = e.deltaY > 0 ? 1.15 : 0.87;
     const vorher = zielDist;
     zielDist = clamp(zielDist * faktor, minDist, maxDist);
+    folgt = null;
     // Der Punkt unter dem Mauszeiger bleibt dort: So zoomt man genau dorthin, wohin man zeigt
     const rand = domElement.getBoundingClientRect();
     const proPx = (2 * (vorher - zielDist) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / hoehe;
@@ -248,6 +259,7 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     }
     pointerState.gezogen = true;
     istFokussiert = true;
+    folgt = null;
 
     const dx = e.clientX - pointerState.lastX;
     const dy = e.clientY - pointerState.lastY;
@@ -389,13 +401,19 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
   function aktualisiere(dt, zeit, reduziert = false) {
     const safeDt = clamp(dt || 0, 0, 0.1);
 
-    const glatt = reduziert ? 1.0 : 1 - Math.exp(-safeDt * 4.2);
+    const glatt = reduziert ? 1.0 : 1 - Math.exp(-safeDt * 2.8);
+    if (folgt) {
+      const p = folgt();
+      zielTarget.set(p.x, p.y + 0.45, 0);
+    }
+    if (!reduziert) kino += ((kinoAn ? 1 : 0) - kino) * (1 - Math.exp(-safeDt * (kinoAn ? 0.25 : 1.4)));
     aktuellTarget.lerp(zielTarget, glatt);
     aktuellDist = lerp(aktuellDist, zielDist, glatt);
     if (!reduziert) schwebeZeit = zeit;
     buddeln.aktualisiere(safeDt);
     wendeKameraAn();
 
+    begleiter.aktualisiere(safeDt, zeit, reduziert);
     if (schiff && typeof schiff.aktualisiere === 'function') {
       ereignis = ereignisse.aktualisiere(safeDt, zeit, reduziert, camera, sparsam);
       schiff.aktualisiere(safeDt, zeit, reduziert, ereignis);
@@ -433,6 +451,7 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     if (licht && typeof licht.entsorge === 'function') licht.entsorge();
     ereignisse.entsorge();
     notfaelle.entsorge();
+    begleiter.entsorge();
     buddeln.entsorge();
 
     scene.remove(wurzel);
@@ -458,6 +477,8 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     aktualisiere,
     holeTempo,
     istWeit,
+    begleiter,
+    setzeKino: (an) => (kinoAn = an),
     werfeKapsel: schiff.werfeKapsel,
     hauptschiff: schiff.hauptschiff,
     holeEreignis: () => ereignis,

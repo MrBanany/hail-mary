@@ -3,7 +3,7 @@
 ```powershell
 node vorschau.mjs                       # Beispiel-Schwarm auf http://127.0.0.1:4711
 node vorschau.mjs --agenten=8,14,24,40  # das Schiff wächst
-node --test tests/*.test.mjs            # Tests
+node --test                             # Tests
 ./bauen.ps1                             # nach jeder Änderung in public/*.mjs
 ```
 

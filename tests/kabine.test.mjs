@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { erstelleBegleiter, MAX_BEGLEITER } from '../sidecars/hail-mary/public/begleiter.mjs';
 import { erstelleKabine } from '../sidecars/hail-mary/public/kabine.mjs';
 import { EREIGNISSE, erstelleEreignisse, staerkeVon } from '../sidecars/hail-mary/public/ereignisse.mjs';
 import { lochVon } from '../sidecars/hail-mary/public/mikroben.mjs';
@@ -14,9 +15,9 @@ it('Astronaut geht seine Runde, das Kugelwesen rollt, die Subagenten bleiben in 
   kamera.position.set(5.7, 0, 5);
   kamera.updateMatrixWorld();
   kabine.setzeCrew(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id, zustand: 'arbeitet', aktivitaet: '' })));
-  assert.equal(kabine.crew.size, 6); // Astronaut und fünf Plätze in der Röhre
+  assert.equal(kabine.crew.size, 7); // Astronaut, Rocky und fünf Plätze in der Röhre
   const astronaut = kabine.crew.get('__pilot__').wesen;
-  const inRoehre = [...kabine.crew.values()].filter((e) => e.wesen !== astronaut);
+  const inRoehre = [...kabine.crew.values()].filter((e) => e.platz >= 0);
   const roller = schiff.getObjectByName('wesen-__roller__');
 
   const p = new THREE.Vector3();
@@ -38,7 +39,7 @@ it('Astronaut geht seine Runde, das Kugelwesen rollt, die Subagenten bleiben in 
   assert.equal(kabine.crew.get('__pilot__').daten.zustand, 'arbeitet');
   kabine.setzeCrew([]);
   assert.equal(kabine.crew.get('__pilot__').daten.zustand, 'wartet');
-  assert.equal(kabine.crew.size, 1); // nur die Hauptsitzung bleibt
+  assert.equal(kabine.crew.size, 2); // nur Astronaut und Rocky bleiben
   kabine.entsorge();
 });
 
@@ -126,4 +127,26 @@ it('Mikroben: Das Loch wächst, wird geheilt und ist am Ende sicher zu', () => {
   assert.ok(groesstes > 4 && befall.x === 20);
   assert.equal(befall.z, 0);
   n.entsorge();
+});
+
+it('Begleitschiffe kommen, bleiben neben dem Schiff und fliegen wieder weg', () => {
+  const eltern = new THREE.Group();
+  const b = erstelleBegleiter(eltern, () => ({ minX: -20, maxX: 20, minY: -6, maxY: 6 }));
+  const liste = Array.from({ length: MAX_BEGLEITER + 2 }, (_, i) => ({ id: `s${i}`, name: `s${i}` }));
+  const fliege = (von, s) => {
+    for (let t = von; t < von + s; t += 0.1) b.aktualisiere(0.1, t, false);
+  };
+  b.setzeListe(liste);
+  assert.equal(b.schiffe.size, MAX_BEGLEITER);
+  fliege(0, 40);
+  for (const { gruppe } of b.schiffe.values()) {
+    assert.ok(Math.abs(gruppe.position.y) > 8 && Math.abs(gruppe.position.x) < 20);
+  }
+  b.setzeListe([]);
+  b.setzeListe(liste.slice(0, 1)); // gleich wieder da: kehrt um statt doppelt zu erscheinen
+  fliege(40, 40);
+  assert.equal(b.schiffe.size, 1);
+  assert.equal(eltern.children.length, 1);
+  b.entsorge();
+  assert.equal(eltern.children.length, 0);
 });

@@ -327,6 +327,41 @@ def kapsel(rnd):
     return t, licht
 
 
+def beiboot(rnd):
+    """Kleines Begleitschiff im Stil des Hauptschiffs: ein Tank, Cockpit, zwei Triebwerke, kurze Gitterflügel."""
+    t, licht = Teil(), Teil()
+    profil(t, [(-2.3, 0), (-2.3, 0.5), (-2.1, 0.62), (-1.2, 0.62), (-1.2, 0.67), (-1.0, 0.67), (-1.0, 0.62), (0.5, 0.62), (0.5, 0.68), (0.7, 0.68), (0.7, 0.62), (1.4, 0.58),
+               (1.5, 0.5), (2.2, 0.42), (2.75, 0.2), (2.85, 0)],
+           [DGRAU, GRAU, WEISS, GRAU, ORANGE, GRAU, WEISS, GRAU, DGRAU, GRAU, WEISS, GRAU, WEISS, WEISS, GRAU], 24, Matrix(), 0.05, rnd)
+    # Cockpit: warmes Fensterband oben vorn, runde Fenster zur Kamera
+    profil(licht, [(1.52, 0.47), (1.95, 0.45)], [(1.0, 0.74, 0.42)], 24, ort(0, 0, 0.035), 0.05, rnd)
+    for k in range(8):
+        w = k / 8 * TAU
+        stab(t, (1.48, math.cos(w) * 0.5, math.sin(w) * 0.5), (2.0, math.cos(w) * 0.47, math.sin(w) * 0.47), 0.035, GRAU)
+    for x in (-0.55, -0.05, 1.05):
+        m = ort(x, -0.6, 0.12) @ Euler((0, 0, -TAU / 4)).to_matrix().to_4x4()
+        profil(t, [(-0.05, 0.16), (0.05, 0.16), (0.07, 0.13), (0.03, 0.11)], [GRAU, DGRAU, SCHWARZ], 14, m, 0)
+        profil(licht, [(0.045, 0.115), (0.045, 0)], [(1.0, 0.74, 0.42)], 14, m, 0)
+    # Zwei Triebwerke an kurzen Auslegern
+    for s in (-1, 1):
+        kasten(t, -1.45, 0, s * 0.8, 0.8, 0.16, 0.5, GRAU, 0.03, rnd=rnd)
+        m = ort(0, 0, s * 1.12)
+        profil(t, [(-0.55, 0), (-0.65, 0.16), (-0.9, 0.25), (-1.9, 0.25), (-1.9, 0.29), (-2.1, 0.29), (-2.2, 0.2), (-2.65, 0.32), (-2.65, 0.28), (-2.3, 0.12), (-2.3, 0)],
+               [WEISS, WEISS, WEISS, GRAU, ORANGE, DGRAU, DGRAU, GRAU, SCHWARZ, SCHWARZ], 18, m, 0.04, rnd)
+        profil(licht, [(-2.36, 0), (-2.36, 0.15)], [(0.55, 0.75, 1.0)], 14, m, 0)
+        # Gitterflügel wie am großen Schiff
+        stab(t, (0.1, 0, s * 0.6), (0.1, 0, s * 2.35), 0.035, GRAU)
+        for k in range(3):
+            kasten(t, -0.3, 0, s * (0.98 + k * 0.5), 0.7, 0.04, 0.44, (0.10, 0.115, 0.135), 0.01, rnd=rnd)
+            kasten(t, -0.3, -0.03, s * (0.98 + k * 0.5), 0.03, 0.03, 0.42, GRAU, 0, rnd=rnd)
+    for i in range(14):
+        x, w = rnd.uniform(-2.0, 0.4), rnd.uniform(0, TAU)
+        kasten(t, x, math.cos(w) * 0.63, math.sin(w) * 0.63, rnd.uniform(0.12, 0.35), 0.06, rnd.uniform(0.1, 0.22), rnd.choice([WEISS, GRAU, DGRAU, GOLD]), 0.01, (w - TAU / 4, 0, 0), rnd)
+    stab(t, (0.9, -0.1, 0.55), (0.75, -0.1, 1.15), 0.02, GRAU)
+    t.schatten(0.8, 0.6, 20)
+    return t, licht
+
+
 # --------------------------------------------------------------------------- Ausgabe
 def packe(teil, name):
     pos, farbe = bytearray(), bytearray()
@@ -425,6 +460,7 @@ if __name__ == "__main__":
     teile["hand"] = wesen_hand(rnd)
     teile["schiff"], teile["schiffLicht"] = menschenschiff(random.Random(3))
     teile["kapsel"], teile["kapselLicht"] = kapsel(random.Random(4))
+    teile["beiboot"], teile["beibootLicht"] = beiboot(random.Random(9))
 
     ZIEL.write_text(
         "// Erzeugt von modelle/bauen.py in Blender. Nicht von Hand ändern.\nexport const MODELLE = {\n"
@@ -433,3 +469,4 @@ if __name__ == "__main__":
 
     zeige(sum((wesen_probe(teile, k, k * 1.75 - 1.75) for k in range(3)), []), "wesen.png", (0.4, -5.2, 1.5), (0, 0, 0.45), linse=42)
     zeige([(teile["schiff"], Matrix()), (teile["schiffLicht"], Matrix())], "schiff.png", (3, -30, 5), (-1, 0, 0), 1400, 760, 38)
+    zeige([(teile["beiboot"], Matrix()), (teile["beibootLicht"], Matrix())], "beiboot.png", (3, -9, 2.5), (0, 0, 0), 900, 520, 45)
