@@ -1,0 +1,8 @@
+{"seq": 1, "agent": "coordinator", "text": "@klang Aufgabe: Freie Sounds und Musik prüfen", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 2, "agent": "coordinator", "text": "@neulinge Aufgabe: Die ersten 5 Minuten im Spiel planen", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 3, "agent": "coordinator", "text": "@start Aufgabe: Die ersten 1000 Spieler ohne Budget finden", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 4, "agent": "coordinator", "text": "@neuheiten Aufgabe: Neue Regeln und Funktionen nachlesen", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 5, "agent": "coordinator", "text": "@klein-aber-stark Aufgabe: Kleine Erfolgs-Teams finden", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 6, "agent": "coordinator", "text": "@pruefer Aufgabe: Quellen prüfen und Übersicht schreiben", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 7, "agent": "coordinator", "text": "@monitor Aufgabe: Schwarm auf Stillstand überwachen", "time": "2026-01-01 12:00:00", "kind": "brief"}
+{"seq": 8, "agent": "klang", "text": "@pruefer [done] Klang ist fertig. Bitte prüfen.", "time": "2026-01-01 12:03:00"}

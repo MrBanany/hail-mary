@@ -1,0 +1,69 @@
+{
+  "title": "Spielideen sammeln",
+  "members": {
+    "coordinator": {
+      "conversation_id": "00000000-0000-4000-8000-000000000001",
+      "role": "coordinator",
+      "phase": "RUNNING",
+      "wake_mode": "mentions",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "klang": {
+      "conversation_id": "00000000-0000-4000-8000-000000000002",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "mentions",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "klein-aber-stark": {
+      "conversation_id": "00000000-0000-4000-8000-000000000003",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "working",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "monitor": {
+      "conversation_id": "00000000-0000-4000-8000-000000000004",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "mentions",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "neuheiten": {
+      "conversation_id": "00000000-0000-4000-8000-000000000005",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "working",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "neulinge": {
+      "conversation_id": "00000000-0000-4000-8000-000000000006",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "working",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "pruefer": {
+      "conversation_id": "00000000-0000-4000-8000-000000000007",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "working",
+      "killed": false,
+      "model": "beispiel-modell"
+    },
+    "start": {
+      "conversation_id": "00000000-0000-4000-8000-000000000008",
+      "role": "worker",
+      "phase": "RUNNING",
+      "wake_mode": "working",
+      "killed": false,
+      "model": "beispiel-modell"
+    }
+  }
+}

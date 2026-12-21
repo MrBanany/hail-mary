@@ -1,0 +1,697 @@
+:root {
+  --bg: #130F1E;
+  --panel: rgba(24, 19, 38, 0.88);
+  --panel-stark: rgba(26, 20, 42, 0.94);
+  --rand: rgba(192, 79, 196, 0.28);
+  --rand-hell: rgba(192, 79, 196, 0.65);
+  --akzent: #C04FC4;
+  --akzent-sanft: rgba(192, 79, 196, 0.18);
+  --text: #F2EDF8;
+  --text-leise: #B6A9C9;
+  --arbeitet: #E38AF0;
+  --wartet: #8E95B8;
+  --fertig: #6AD49B;
+  --gestoppt: #7E6F88;
+  --schatten: 0 8px 28px rgba(5, 3, 12, 0.55);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+.verborgen {
+  display: none !important;
+}
+
+#szene-wrap {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#szene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#szene:active {
+  cursor: grabbing;
+}
+
+/* Schwebende 2D-Beschriftungen über den Wesen */
+#labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+
+.wesen-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 126px;
+  padding: 4px 8px 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(19, 15, 30, 0.82);
+  color: var(--text);
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+/* Dunkler Bildrand wie im Kino */
+#szene + #labels::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(6, 3, 8, 0.62) 100%);
+}
+
+#labels {
+  transition: opacity 0.25s ease;
+}
+
+.wesen-label.sendet {
+  border-color: #e0b57a;
+}
+
+#labels.weit .wesen-label {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Viele Helfer von weitem: Schilder schrumpfen auf Namen, dann auf Punkte. */
+#labels.kompakt .wesen-label:not([data-helfer-id="__hauptschiff__"], .crew, :hover, :focus-visible, .ausgewaehlt, .sendet) .wesen-label-aufgabe,
+#labels.punkte .wesen-label:not([data-helfer-id="__hauptschiff__"], .crew, :hover, :focus-visible, .ausgewaehlt, .sendet) .wesen-label-name {
+  display: none;
+}
+
+#labels.punkte .wesen-label:not([data-helfer-id="__hauptschiff__"], .crew, :hover, :focus-visible, .ausgewaehlt, .sendet) {
+  padding: 4px;
+  min-width: 0;
+  border-radius: 50%;
+}
+
+/* Ruhende zeigen nur den Namen. */
+.wesen-label.pause:not(:hover, :focus-visible, .ausgewaehlt, .sendet) .wesen-label-aufgabe {
+  display: none;
+}
+
+/* Nah dran stehen Name und Aufgabe schon auf dem Bildschirm am Arbeitsplatz. */
+#labels.nah .wesen-label.mit-schirm:not(.sendet, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wesen-label:hover,
+.wesen-label:focus-visible {
+  border-color: var(--rand-hell);
+  background: rgba(31, 23, 49, 0.94);
+  outline: none;
+  z-index: 12;
+}
+
+.wesen-label.ausgewaehlt {
+  border-color: var(--akzent);
+  background: rgba(42, 24, 58, 0.96);
+  box-shadow: 0 0 0 2px rgba(192, 79, 196, 0.25), 0 4px 16px rgba(0, 0, 0, 0.55);
+  z-index: 15;
+}
+
+.wesen-label-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.status-punkt {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--wartet);
+}
+
+.status-punkt.zustand-arbeitet {
+  background: var(--arbeitet);
+  box-shadow: 0 0 6px rgba(227, 138, 240, 0.7);
+}
+
+.status-punkt.zustand-wartet {
+  background: var(--wartet);
+}
+
+.status-punkt.zustand-fertig {
+  background: var(--fertig);
+  box-shadow: 0 0 6px rgba(106, 212, 155, 0.55);
+}
+
+.status-punkt.zustand-gestoppt {
+  background: var(--gestoppt);
+}
+
+.wesen-label-name {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wesen-label-aufgabe {
+  font-size: 11px;
+  color: var(--text-leise);
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  overflow: hidden;
+}
+
+/* Schmales Fenster: Liste statt Text über den Wesen */
+#arbeitsliste {
+  display: none;
+  position: fixed;
+  top: 60px;
+  left: 8px;
+  right: 8px;
+  z-index: 18;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-leise);
+  pointer-events: none;
+}
+
+/* Breites Fenster, ganzes Schiff im Bild: die Liste steht unten links */
+@media (min-width: 561px) {
+  body:has(#labels.kompakt:not(.weit)) #arbeitsliste {
+    display: block;
+    top: auto;
+    bottom: 46px;
+    left: 14px;
+    right: auto;
+    max-width: 30vw;
+    line-height: 1.6;
+  }
+}
+
+#arbeitsliste li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px #000;
+}
+
+#arbeitsliste b {
+  color: var(--text);
+}
+
+#arbeitsliste .status-punkt {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+/* Kopfzeile */
+#kopf {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#kopf-links,
+#kopf-rechts {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#kopf-links {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--rand);
+  box-shadow: var(--schatten);
+  backdrop-filter: blur(8px);
+}
+
+#schwarm-titel {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+#status-leiste {
+  font-size: 12px;
+  color: var(--text-leise);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#btn-alles {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--rand);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--schatten);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+#btn-alles:hover,
+#btn-alles:focus-visible {
+  border-color: var(--akzent);
+  background: rgba(45, 27, 62, 0.94);
+  outline: none;
+}
+
+/* Leer-Zustand */
+#leer-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 22;
+  max-width: calc(100vw - 32px);
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--panel-stark);
+  border: 1px solid var(--rand-hell);
+  box-shadow: var(--schatten);
+  text-align: center;
+}
+
+#leer-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+
+/* Detail-Karte */
+#detail-karte {
+  position: fixed;
+  top: 58px;
+  right: 12px;
+  width: 290px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 80px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--panel-stark);
+  border: 1px solid var(--rand-hell);
+  box-shadow: var(--schatten);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.detail-kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.detail-titel-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#detail-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--akzent-sanft);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.badge.zustand-arbeitet {
+  background: rgba(192, 79, 196, 0.28);
+  border-color: rgba(227, 138, 240, 0.5);
+  color: #F9D9FC;
+}
+
+.badge.zustand-wartet {
+  background: rgba(142, 149, 184, 0.22);
+  border-color: rgba(142, 149, 184, 0.45);
+  color: #D7DCF2;
+}
+
+.badge.zustand-fertig {
+  background: rgba(106, 212, 155, 0.2);
+  border-color: rgba(106, 212, 155, 0.5);
+  color: #C7F7DC;
+}
+
+.badge.zustand-gestoppt {
+  background: rgba(126, 111, 136, 0.24);
+  border-color: rgba(126, 111, 136, 0.45);
+  color: #CFC4D8;
+}
+
+#detail-karte summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-leise);
+}
+
+#detail-karte details[open] .detail-zeile {
+  margin-top: 9px;
+}
+
+#detail-schliessen {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#detail-schliessen:hover,
+#detail-schliessen:focus-visible {
+  border-color: var(--akzent);
+  background: var(--akzent-sanft);
+  outline: none;
+}
+
+.detail-inhalt {
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.detail-zeile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-leise);
+}
+
+.detail-wert {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.nachrichten-liste {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nachricht-eintrag {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nachricht-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  color: var(--text-leise);
+}
+
+.nachricht-absender {
+  font-weight: 650;
+  color: #E8B7EE;
+}
+
+.nachricht-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.detail-leer {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-leise);
+}
+
+/* Bedienhinweis & Fehler */
+#hinweis-leiste {
+  position: fixed;
+  left: 12px;
+  bottom: 10px;
+  z-index: 15;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(19, 15, 30, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-leise);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+#fehler-banner {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(68, 22, 46, 0.95);
+  border: 1px solid #E06A9F;
+  color: #FFE9F2;
+  font-size: 13px;
+}
+
+/* Schmales Seitenfenster (z. B. 450px) */
+@media (max-width: 560px) {
+  #kopf {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  #kopf-links {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 5px 9px;
+    flex: 1 1 auto;
+  }
+
+  #schwarm-titel {
+    font-size: 13px;
+    max-width: 240px;
+  }
+
+  #status-leiste {
+    font-size: 11px;
+  }
+
+  #arbeitsliste {
+    display: block;
+  }
+
+  #btn-alles {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .wesen-label {
+    max-width: 96px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    gap: 1px;
+  }
+
+  .wesen-label-name {
+    font-size: 10.5px;
+  }
+
+  .wesen-label:not(.sendet) .wesen-label-aufgabe {
+    display: none;
+  }
+
+  #detail-karte {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+    max-height: 37vh;
+  }
+
+  .detail-kopf {
+    padding: 8px 11px 7px;
+  }
+
+  #detail-name {
+    font-size: 14px;
+  }
+
+  .detail-inhalt {
+    padding: 8px 11px 10px;
+    gap: 7px;
+  }
+
+  #hinweis-leiste {
+    display: none;
+  }
+
+  #leer-banner {
+    bottom: 18px;
+    padding: 10px 14px;
+  }
+
+  #leer-text {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wesen-label {
+    transition: none;
+  }
+}
+
+/* Vor den Fäden bleibt die Liste lesbar */
+#arbeitsliste {
+  background: rgba(16, 12, 26, 0.72);
+  border-radius: 8px;
+}
+.wesen-label-aufgabe:empty {
+  display: none;
+}
+.wesen-label[data-helfer-id="__hauptschiff__"] {
+  z-index: 1;
+}
+
+.detail-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+.detail-liste.geschafft {
+  opacity: 1;
+}
+.detail-liste.geschafft li::before {
+  content: '★ ';
+  color: #ffc46a;
+}
+#detail-aktivitaet {
+  font-weight: 600;
+  color: #ffd79a;
+}

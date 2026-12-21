@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hail Mary</title>
+  <link rel="icon" href="data:,">
+  <script src="/preload.js"></script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="szene-wrap">
+    <canvas id="szene" aria-label="3D-Ansicht des Schiffs"></canvas>
+    <div id="labels" aria-hidden="false"></div>
+  </div>
+
+  <header id="kopf" aria-label="Statusleiste">
+    <div id="kopf-links">
+      <h1 id="schwarm-titel">Hail Mary</h1>
+      <div id="status-leiste" aria-live="polite"></div>
+    </div>
+    <div id="kopf-rechts">
+      <button id="btn-alles" type="button" title="Gesamtes Raumschiff zeigen (Doppelklick)">Alles zeigen</button>
+    </div>
+  </header>
+
+  <ul id="arbeitsliste" aria-label="Wer woran arbeitet"></ul>
+
+  <section id="leer-banner" class="verborgen" aria-live="polite">
+    <p id="leer-text">Tippe /swarm, dann geht es los.</p>
+  </section>
+
+  <aside id="detail-karte" class="verborgen" aria-label="Details zum Steinwesen">
+    <div class="detail-kopf">
+      <div class="detail-titel-wrap">
+        <h2 id="detail-name"></h2>
+        <div class="detail-badges">
+          <span id="detail-zustand" class="badge"></span>
+        </div>
+      </div>
+      <button id="detail-schliessen" type="button" aria-label="Schließen">×</button>
+    </div>
+
+    <div class="detail-inhalt">
+      <p id="detail-aufgabe" class="detail-wert"></p>
+
+      <div class="detail-zeile">
+        <span class="detail-label">Gerade</span>
+        <p id="detail-aktivitaet" class="detail-wert"></p>
+      </div>
+
+      <div class="detail-zeile verborgen" id="detail-schritte-wrap">
+        <span class="detail-label">Davor</span>
+        <ul id="detail-schritte" class="detail-liste"></ul>
+      </div>
+
+      <div class="detail-zeile verborgen" id="detail-geschafft-wrap">
+        <span class="detail-label">Geschafft</span>
+        <ul id="detail-geschafft" class="detail-liste geschafft"></ul>
+      </div>
+
+      <div class="detail-zeile verborgen" id="detail-zuletzt-wrap">
+        <span class="detail-label">Zuletzt</span>
+        <p id="detail-zuletzt" class="detail-wert"></p>
+      </div>
+
+      <details>
+        <summary>Mehr</summary>
+        <div class="detail-zeile">
+          <span class="detail-label">Raum</span>
+          <span id="detail-raum" class="detail-wert"></span>
+        </div>
+        <div class="detail-zeile" id="detail-modell-wrap">
+          <span class="detail-label">Modell</span>
+          <span id="detail-modell" class="detail-wert mono"></span>
+        </div>
+        <div class="detail-zeile">
+          <span class="detail-label">Pinnwand</span>
+          <ul id="detail-nachrichten" class="nachrichten-liste"></ul>
+          <p id="detail-nachrichten-leer" class="detail-leer verborgen">Noch keine Einträge auf der Pinnwand.</p>
+        </div>
+      </details>
+    </div>
+  </aside>
+
+  <div id="hinweis-leiste" aria-hidden="true">
+    Mausrad: Zoom · Ziehen: Verschieben · Klick: Wesen · Doppelklick: Alles
+  </div>
+
+  <div id="fehler-banner" class="verborgen" role="alert"></div>
+
+  <script src="/hail-mary.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "hail-mary",
+  "owner": {
+    "name": "MrBanany"
+  },
+  "description": "Zeigt deine KI-Helfer als kleine Steinwesen in einem lebendigen 3D-Raumschiff. Liest nur mit, alles bleibt auf deinem PC.",
+  "plugins": [
+    {
+      "name": "hail-mary",
+      "source": "./",
+      "description": "Zeigt deine KI-Helfer als kleine Steinwesen in einem lebendigen 3D-Raumschiff. Liest nur mit, alles bleibt auf deinem PC."
+    }
+  ]
+}

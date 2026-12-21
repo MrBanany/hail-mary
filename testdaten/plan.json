@@ -1,0 +1,52 @@
+{
+  "goal": {
+    "title": "Spielideen sammeln",
+    "line": "Fünf Themen recherchieren, prüfen und zusammenfassen."
+  },
+  "tasks": {
+    "klang": "Freie Sounds und Musik prüfen",
+    "neulinge": "Die ersten 5 Minuten im Spiel planen",
+    "start": "Die ersten 1000 Spieler ohne Budget finden",
+    "neuheiten": "Neue Regeln und Funktionen nachlesen",
+    "klein-aber-stark": "Kleine Erfolgs-Teams finden",
+    "pruefer": "Quellen prüfen und Übersicht schreiben",
+    "monitor": "Schwarm auf Stillstand überwachen"
+  },
+  "threads": [
+    {
+      "id": "t-klang-einstieg",
+      "title": "Klang und Spieler-Einstieg",
+      "goal": "Lücken bei Sounds und den ersten 5 Minuten schließen.",
+      "tasks": [
+        "klang",
+        "neulinge"
+      ]
+    },
+    {
+      "id": "t-wachstum-beispiele",
+      "title": "Start ohne Geld und Vorbilder",
+      "goal": "Gute Beispiele finden.",
+      "tasks": [
+        "start",
+        "klein-aber-stark"
+      ]
+    },
+    {
+      "id": "t-neuheiten",
+      "title": "Neue Regeln und Texte",
+      "goal": "Alles Neue sammeln.",
+      "tasks": [
+        "neuheiten"
+      ]
+    },
+    {
+      "id": "t-pruefung",
+      "title": "Quellenprüfung und Übersicht",
+      "goal": "Alle fünf Notizen prüfen und in einer Übersicht verlinken.",
+      "tasks": [
+        "pruefer",
+        "monitor"
+      ]
+    }
+  ]
+}

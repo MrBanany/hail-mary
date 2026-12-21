@@ -1,0 +1,6 @@
+{
+  "name": "hail-mary",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Hail Mary sidecar - 3D-Ansicht laufender Swarms (nur lesen)"
+}

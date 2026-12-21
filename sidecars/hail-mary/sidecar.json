@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Hail Mary",
+  "description": "3D-Querschnitt eines Raumschiffs mit Steinwesen-Bereich für jeden Helfer im laufenden Swarm.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Hail Mary",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Hail Mary"
+      }
+    ]
+  }
+}
