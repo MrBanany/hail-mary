@@ -18,6 +18,7 @@ Eine weitere KI anbinden: neue Datei in `sidecars/hail-mary/quellen/` nach dem V
 - **Etagen:** Kommandodeck, Kristalldeck, Sternendeck, Gartendeck, Schmiede. Farben in `raumplan.mjs`, Einrichtung in `deko.mjs`. Dazwischen Tore und Lichtlifte.
 - **Schiffsform:** zwei sehr lange Flügel aus tausenden dunklen und goldenen Fäden, an den Enden stufig ausgefranst (`baueFadenHuelle` in `schiff.mjs`). In der Mitte biegen sich um jeden Flügel sechs dicke Goldrippen (`baueRippen`), beim Hineinzoomen werden sie durchsichtig. Keine geschlossenen Ringe.
 - **Werkzeuge:** `werkzeug.mjs` gibt den Wesen im Themenraum den passenden Gegenstand in die Hand.
+- **Arbeiten:** `handwerk.mjs` bestimmt, was die Wesen tun (tippen, hämmern, zeigen, schrauben, bauen, schreiben, sägen). Alle elf Sekunden kommt das Nächste dran, passend zum Raum und bei jedem versetzt.
 - **Themenhöhlen:** `bereiche.mjs` erkennt an Titel und Aufgaben, woran ein Team arbeitet: Klanghöhle, Prüfhöhle, Bilderhöhle, Kartenhöhle, Zahlenhöhle, Werkhöhle, Schriftenhöhle. Jede hat eine eigene Kristallfarbe, ein Zeichen in der Bronzescheibe und ein Werkzeug auf der Steinbank.
 - **Große Schiffe prüfen:** `node vorschau.mjs --agenten=8,14,24,40`
 - **Botenkapseln:** Das Hauptschiff wirft bei jedem neuen Auftrag eine Kapsel zum Koordinator und bei jedem Befehl der Hauptsitzung (`@name …` auf der Pinnwand) eine direkt zum Helfer. Mehrere fliegen nacheinander, mit Leuchtspur. Der Empfänger fängt sie, sein Schild zeigt „Liest: …“.
@@ -30,9 +31,9 @@ Eine weitere KI anbinden: neue Datei in `sidecars/hail-mary/quellen/` nach dem V
 - **Klick-Karte:** „Gerade“ steht immer da, darunter die letzten Schritte („Davor“) und die Erfolge („Geschafft“, aus den `[done]`-Meldungen, Feld `geschafft`). Oben zählt ein Stern alle Erfolge.
 - **Mehr Bewegung:** Wer arbeitet, läuft ab und zu zur Steinbank (pro Raum immer nur einer), holt etwas und geht zurück (`planeWege` in `app.mjs`).
 - **Ereignisse:** `ereignisse.mjs` lässt draußen alle paar Minuten etwas passieren: großer roter Strom, roter Strom zur Sonne, grüner Sturm (alle halten sich fest), Badeente, Sternschnuppen. Ansehen mit `?ereignis=strom|sonnenstrom|sturm|ente|sternschnuppen`.
-- **Rundgang:** `rundgang.mjs`. Astronaut und Rocky gehen über Gänge und Lichtröhren (`verbindungen` aus `raumplan.mjs`) durch fünf Räume und zurück. Baut sich das Schiff um, gehen sie sofort heim.
+- **Rundgang:** `rundgang.mjs`. Astronaut und Rocky gehen über Gänge und Lichtröhren (`verbindungen` aus `raumplan.mjs`) durch fünf Räume und zurück. Es ist immer nur einer unterwegs, `freierPlatz` hält Abstand zu den Wesen. Baut sich das Schiff um, gehen sie sofort heim.
 - **Rufnamen:** `namen.mjs`, passend zum Thema aus `bereiche.mjs`. Der echte Name steht in der Detail-Karte.
-- **Menü:** `menue.mjs` unten rechts, startet Ereignisse und Notfälle oder schaltet den Zufall ab.
+- **Menü:** `menue.mjs` unten rechts, startet Ereignisse und Notfälle oder schaltet den Zufall ab. Nochmal antippen ruft `stoppe`, dann klingt es sanft aus.
 - **Planet und Begleiter:** `himmel.mjs` (Planet mit Wolken, Mond, Staub), `begleiter.mjs` (andere Sitzungen als kleine Fadenschiffe).
 - **Kabine im Hauptschiff:** Klick aufs Hauptschiff fährt hinein, die Außenwand schiebt sich auf (`public/kabine.mjs`). Ein kleiner Astronaut (`astronaut.mjs`) steht für die Hauptsitzung und werkelt, ein Steinwesen rollt in seiner Kugel herum und schaut durchs Fernrohr. In der Glasröhre unter der Decke sitzen bis zu fünf Subagenten. Gelesen aus `invoke_subagent` im Transcript (`subagenten` im Zustand). Fertige verschwinden beim nächsten Auftrag.
 - **Kristalltafel an jedem Platz:** zeigt Name, Aufgabe in Kurzform und fünf Rauten, ohne Klick (`public/arbeit.mjs`). Bei der Arbeit füllen sich die Rauten immer wieder, sie sind kein gemessener Fortschritt. Fertig leuchten alle grün.

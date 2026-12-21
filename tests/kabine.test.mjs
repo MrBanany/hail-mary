@@ -5,8 +5,9 @@ import { erstelleKabine } from '../sidecars/hail-mary/public/kabine.mjs';
 import { EREIGNISSE, erstelleEreignisse, staerkeVon } from '../sidecars/hail-mary/public/ereignisse.mjs';
 import { lochVon } from '../sidecars/hail-mary/public/mikroben.mjs';
 import { planeRaeume } from '../sidecars/hail-mary/public/raumplan.mjs';
-import { erstelleRundgang, findeWeg } from '../sidecars/hail-mary/public/rundgang.mjs';
+import { erstelleRundgang, findeWeg, freierPlatz } from '../sidecars/hail-mary/public/rundgang.mjs';
 import { erstelleNamen } from '../sidecars/hail-mary/public/namen.mjs';
+import { erstelleWesen } from '../sidecars/hail-mary/public/wesen.mjs';
 import { NOTFAELLE, erstelleNotfaelle } from '../sidecars/hail-mary/public/notfall.mjs';
 import { setzeEinfacheMaterialien } from '../sidecars/hail-mary/public/sparsam.mjs';
 import * as THREE from '../sidecars/hail-mary/public/vendor/three.module.min.js';
@@ -180,8 +181,21 @@ it('Rundgang: beide besuchen Räume, bleiben im Schiff, Rockys Peitsche knallt, 
     }
   }
   for (const [id, w] of war) assert.ok(w.raeume.size >= 3 && w.daheim >= 1, `${id}: ${w.raeume.size} Räume, ${w.daheim} mal daheim`);
-  assert.ok(knalle > 0);
+  assert.ok(knalle >= 2 && knalle <= 8, `ab und zu, nicht dauernd: ${knalle}`);
+  r.rufeRocky();
+  const davor = knalle;
+  for (let t = 400; t < 480; t += 1 / 20) r.aktualisiere(1 / 20, t, false);
+  assert.ok(knalle > davor, 'gerufen kommt er gleich');
   r.entsorge();
+});
+
+it('Rundgang: der Platz neben jemandem ist frei', () => {
+  const r = { cx: 0, breite: 8 };
+  const leute = [-1.4, 1.4].map((x) => ({ x, wesen: {} }));
+  for (const person of leute) {
+    const x = freierPlatz(r, person, leute);
+    assert.ok(leute.every((l) => Math.abs(l.x - x) > 1.3) && Math.abs(x - person.x) < 2.3, `${x}`);
+  }
 });
 
 it('Rufnamen: Scripter heißen nach Scripting, jeder Name nur einmal, und er bleibt', () => {
@@ -192,4 +206,22 @@ it('Rufnamen: Scripter heißen nach Scripting, jeder Name nur einmal, und er ble
   assert.equal(rufname({ id: 'h0', name: 'ganz anders' }), namen[0]);
   assert.equal(rufname({ id: 'c', rolle: 'koordinator' }), 'Bossi');
   assert.ok(rufname({ id: 'x' }));
+});
+
+it('Rocky läuft in der Kugel: beim Rollen bewegen sich alle fünf Beine', () => {
+  const r = erstelleWesen({ id: 'r', name: 'Rocky', zustand: 'fertig', immerKugel: true });
+  const teile = [];
+  r.gruppe.traverse((o) => o.isMesh && teile.push(o));
+  const wege = teile.map(() => 0);
+  let alt = null;
+  for (let t = 0; t < 2; t += 1 / 30) {
+    r.rolle(2 / 30, 0);
+    r.aktualisiere(1 / 30, t, false);
+    const neu = teile.map((o) => o.position.clone());
+    if (alt && t > 0.6) neu.forEach((p, i) => (wege[i] += p.distanceTo(alt[i])));
+    alt = neu;
+    assert.ok(neu.every((p) => Number.isFinite(p.x + p.y + p.z)));
+  }
+  assert.ok(wege.filter((w) => w > 1.5).length >= 5, 'fünf Füße sind unterwegs');
+  r.entsorge();
 });

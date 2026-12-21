@@ -17,6 +17,7 @@ const ZEIGE_MS = 3 * 60 * 60 * 1000; // ältere Helfer sind Geschichte
 const STILL_MS = 30 * 60 * 1000; // so lange darf es still sein, danach gilt der Helfer als abgebrochen
 const BEFEHL_MS = 2 * 60 * 60 * 1000; // so lange darf ein einzelner Befehl laufen
 const NACHBAR_MS = 10 * 60 * 1000; // so lange fliegt eine andere Sitzung nebenher
+const FERTIG_MS = 30 * 1000; // ist sie fertig, fliegt sie so bald davon
 const MAX_NACHBARN = 4;
 const CHEF = 'Claude';
 const SITZUNG_RE = /^[0-9a-f-]{8,}$/i;
@@ -164,9 +165,10 @@ export function erstelleQuelle({ projekteDir = join(process.env.CLAUDE_CONFIG_DI
       const haupt = { ...liesSitzung(eigene) };
       const nachbarn = sitzungen
         .filter((s) => s !== eigene && jetzt - s.stand.mtimeMs < NACHBAR_MS)
+        .map((s) => ({ s, n: liesSitzung(s) }))
+        .filter(({ s, n }) => !n.idle || jetzt - s.stand.mtimeMs < FERTIG_MS)
         .slice(0, MAX_NACHBARN)
-        .map((s) => {
-          const n = liesSitzung(s);
+        .map(({ s, n }) => {
           return { id: basename(s.pfad, '.jsonl'), name: normalisiereText(n.titel || n.prompt || 'Andere Sitzung', 32), aktivitaet: n.activity || 'arbeitet', zustand: n.idle ? 'wartet' : 'arbeitet', funk: n.funk };
         });
       const text = normalisiereText(haupt.prompt || '', 90);

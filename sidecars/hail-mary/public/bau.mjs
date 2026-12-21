@@ -486,6 +486,8 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     holeNotfall: () => notfall,
     starteEreignis: ereignisse.starte,
     starteNotfall: notfaelle.starte,
+    stoppeEreignis: ereignisse.stoppe,
+    stoppeNotfall: notfaelle.stoppe,
     setzeZufall(an) {
       ereignisse.setzeZufall(an);
       notfaelle.setzeZufall(an);

@@ -88,3 +88,24 @@ it('Menü: Notfälle werden sauber beendet, der Astronaut ist danach wieder zu H
   for (let i = 0; i < 200; i += 1, t += 0.1) assert.equal(n.aktualisiere(0.1, t, false).art, null);
   n.entsorge();
 });
+
+it('Menü: stoppe schaltet aus, was läuft', () => {
+  const e = erstelleEreignisse(new THREE.Group());
+  const n = erstelleNotfaelle(new THREE.Group(), new THREE.Group(), () => [raum]);
+  e.setzeZufall(false);
+  n.setzeZufall(false);
+  e.starte('ente');
+  n.starte('leck');
+  let [a, b, t] = [null, null, 0];
+  const bis = (ende) => {
+    for (; t < ende; t += 0.1) [a, b] = [e.aktualisiere(0.1, t, false, kamera, false), n.aktualisiere(0.1, t, false)];
+  };
+  bis(6);
+  assert.deepEqual([a.art, b.art], ['ente', 'leck']);
+  e.stoppe();
+  n.stoppe();
+  bis(6.2);
+  assert.ok(a.endet && b.endet, 'hört sofort auf');
+  bis(25);
+  assert.deepEqual([a.art, b.art], [null, null]);
+});

@@ -9,6 +9,7 @@ import { holeModell } from '../sidecars/hail-mary/public/laden.mjs';
 const POSEN = [
   ['wartet', 'tippen'], ['gestoppt', 'tippen'], ['fertig', 'tippen'],
   ['arbeitet', 'tippen'], ['arbeitet', 'haemmern'], ['arbeitet', 'tragen'],
+  ['arbeitet', 'schrauben'], ['arbeitet', 'bauen'], ['arbeitet', 'schreiben'], ['arbeitet', 'saegen'],
   ...['musik', 'labor', 'atelier', 'karten', 'zahlen', 'technik', 'bibliothek'].map((b) => ['arbeitet', 'haemmern', b]),
 ];
 
@@ -22,7 +23,7 @@ describe('Wesen', () => {
       w.gruppe.traverse((o) => o.geometry === hand && haende.push(o));
       assert.equal(haende.length, 5);
       let min = Infinity;
-      for (let i = 0; i < 1200; i += 1) {
+      for (let i = 0; i < 3000; i += 1) {
         w.aktualisiere(1 / 60, i / 60);
         if (i < 60) continue; // Übergang in die Pose
         for (let a = 0; a < 5; a += 1) for (let b = a + 1; b < 5; b += 1) min = Math.min(min, haende[a].position.distanceTo(haende[b].position));

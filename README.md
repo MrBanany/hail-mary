@@ -15,9 +15,10 @@ Läuft mit **Google Antigravity** (Swarms) und **Claude Code** (Subagenten).
 - Jedes Team bekommt eine passende Höhle, zum Beispiel für Musik, Bilder oder Technik.
 - Neue Aufträge fliegen als Kapsel vom Hauptschiff hinüber.
 - Jeder Helfer bekommt einen Rufnamen, der zu seiner Arbeit passt, zum Beispiel Skripty, Klecksi oder Lesi.
-- Der Astronaut geht durch die Station und schaut zu. Rocky ist der Aufseher und lässt seine kleine Peitsche knallen. Klick auf einen von beiden, dann geht die Kamera mit.
-- Draußen passiert ab und zu etwas: Stürme, kleine Notfälle, Badeenten. Unten rechts im Menü wählst du selbst, lässt es dem Zufall oder stellst Ruhe ein.
-- Arbeitest du in Claude Code in mehreren Sitzungen gleichzeitig, fliegen die anderen als kleine Schiffe nebenher.
+- Der Astronaut geht durch die Station und schaut zu. Rocky ist der Aufseher und lässt ab und zu seine Peitsche knallen. Klick auf einen von beiden, dann geht die Kamera mit. Noch ein Klick, und du siehst wieder alles.
+- Draußen passiert ab und zu etwas: Stürme, kleine Notfälle, Badeenten. Unten rechts unter „Ereignisse“ wählst du selbst, lässt es dem Zufall oder stellst Ruhe ein. Nochmal antippen schaltet ein Ereignis wieder aus.
+- Arbeitest du in Claude Code in mehreren Sitzungen gleichzeitig, fliegen die anderen als kleine Schiffe nebenher. Sind sie fertig, fliegen sie davon.
+- Die Wesen tippen, hämmern, schrauben, sägen, schreiben oder bauen, passend zu ihrem Raum.
 
 ## Installieren
 

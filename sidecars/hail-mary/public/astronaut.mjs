@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.min.js';
 // Der kleine Astronaut im Hauptschiff steht für die Hauptsitzung. Etwa 1,2 hoch, Füße im Nullpunkt, Blick nach +z.
 
 const WEG_TEMPO = 0.42;
+const SCHRITT_WEIT = 0.62; // Weg für einen Doppelschritt
 const HUEFTE = 0.43; // Höhe der Hüfte über den Sohlen
 const SZENEN = ['tippen', 'schrauben', 'winken', 'trinken'];
 
@@ -121,8 +122,11 @@ export function erstelleAstronaut() {
   }
 
   let flugRichtung = 1;
-  /** Setzt die Haltung sofort, etwa draußen im All: 'fliegen', 'gehen', 'gucken', 'schrauben' oder 'winken'. */
-  function haltung(neu, richtung = 1) {
+  let tempo = WEG_TEMPO;
+  let schritt = 0; // Takt der Beine, wächst mit dem Weg, so rutscht nichts
+  /** Setzt die Haltung sofort, etwa draußen im All: 'fliegen', 'gehen', 'gucken', 'ausschau', 'zeigen', 'schrauben' oder 'winken'. gehTempo: Weg pro Sekunde. */
+  function haltung(neu, richtung = 1, gehTempo = WEG_TEMPO) {
+    tempo = gehTempo;
     szene = neu;
     flugRichtung = richtung;
   }
@@ -134,13 +138,13 @@ export function erstelleAstronaut() {
     if (laeuft) drehung = flugRichtung * 1.35;
     if (ziel) {
       const rest = ziel.x - gruppe.position.x;
-      const schritt = reduziert ? Infinity : WEG_TEMPO * dt;
-      if (Math.abs(rest) <= schritt) {
+      const weit = reduziert ? Infinity : WEG_TEMPO * dt;
+      if (Math.abs(rest) <= weit) {
         gruppe.position.x = ziel.x;
         szene = ziel.szene;
         ziel = null;
       } else {
-        gruppe.position.x += Math.sign(rest) * schritt;
+        gruppe.position.x += Math.sign(rest) * weit;
         drehung = Math.sign(rest) * Math.PI * 0.5;
         laeuft = true;
       }
@@ -148,21 +152,25 @@ export function erstelleAstronaut() {
     const gruss = zeit < grussBis && !laeuft;
     const s = laeuft ? 'gehen' : gruss ? 'winken' : szene;
     // Am Pult dreht er sich halb weg, so sieht man Helm und Hände
-    if (!laeuft) drehung = { tippen: 2.45, schrauben: 0.95, fliegen: flugRichtung * 0.9, gucken: flugRichtung * 1.9 }[s] ?? 0;
+    if (!laeuft) drehung = { tippen: 2.45, schrauben: 0.95, fliegen: flugRichtung * 0.9, gucken: flugRichtung * 1.9, zeigen: flugRichtung * 0.9, ausschau: Math.sin(t * 0.7) * 0.9 }[s] ?? 0;
     gruppe.rotation.y += (drehung - gruppe.rotation.y) * weich;
 
-    const gang = laeuft ? Math.sin(t * 5.5) : 0;
+    if (laeuft && !reduziert) schritt += ((dt * tempo) / SCHRITT_WEIT) * Math.PI * 2;
+    const gang = laeuft ? Math.sin(schritt) : 0;
+    const flott = reduziert ? 1 : 1 - Math.exp(-dt * (laeuft ? 20 : 6));
     beine.forEach((b, i) => {
-      const vor = (i ? 1 : -1) * gang;
-      const [huefte, knie] = s === 'fliegen' ? [0.25 + Math.sin(t * 1.1 + i * 2) * 0.12, 0.55 + i * 0.25] : [-vor * 0.5, Math.max(0, vor) * 0.7];
-      b.rotation.x += (huefte - b.rotation.x) * weich;
-      b.unten.rotation.x += (knie - b.unten.rotation.x) * weich;
+      const phase = schritt + i * Math.PI;
+      const [huefte, knie] = s === 'fliegen' ? [0.25 + Math.sin(t * 1.1 + i * 2) * 0.12, 0.55 + i * 0.25] : laeuft ? [-Math.sin(phase) * 0.55 - 0.08, 0.1 + Math.max(0, Math.cos(phase + 0.35)) ** 1.5 * 0.95] : [0, 0];
+      b.rotation.x += (huefte - b.rotation.x) * flott;
+      b.unten.rotation.x += (knie - b.unten.rotation.x) * flott;
     });
     const schluck = Math.max(0, Math.sin(t * 0.7));
     // Schulter links und rechts, abgespreizt links und rechts, Kopf nicken und neigen, Ellbogen links und rechts
     const pose = {
-      gehen: [gang * 0.45, -gang * 0.45, 0.12, 0.12, 0, 0, -0.4, -0.4],
+      gehen: [-gang * 0.6, gang * 0.6, 0.12, 0.12, -0.05, -gang * 0.04, -0.55 - gang * 0.25, -0.55 + gang * 0.25],
       fliegen: [-0.35 + Math.sin(t * 0.9) * 0.12, -2.3, 0.6, 0.15, -0.3, 0, -0.5, -0.25],
+      zeigen: [0.1, -1.35 + Math.sin(t * 2.2) * 0.08, 0.1, flugRichtung > 0 ? -0.1 : 0.35, 0.05, Math.sin(t * 1.1) * 0.1, -0.35, -0.12],
+      ausschau: [0.15, -2.15, 0.1, 0.35, -0.06, Math.sin(t * 0.9) * 0.08, -0.3, -1.35],
       gucken: [0.35, 0.35, -0.05, -0.05, 0.1 + Math.sin(t * 0.5) * 0.08, Math.sin(t * 0.8) * 0.14, -0.5, -0.5],
       tippen: [-0.7 + Math.sin(t * 4) * 0.05, -0.7 + Math.sin(t * 4 + 2) * 0.05, 0.1, 0.1, 0.12, Math.sin(t * 0.4) * 0.1, -0.75, -0.75],
       schrauben: [-0.55, -0.85 + Math.sin(t * 2.6) * 0.16, 0.3, 0.08, 0.2, 0.1, -0.7, -0.7 + Math.sin(t * 2.6) * 0.14],
@@ -173,8 +181,14 @@ export function erstelleAstronaut() {
     for (const [teilchen, achse, soll] of [
       [linkerArm, 'x', lx], [rechterArm, 'x', rx], [linkerArm, 'z', -lz], [rechterArm, 'z', rz],
       [linkerArm.unten, 'x', le], [rechterArm.unten, 'x', re], [kopf, 'x', kx], [kopf, 'z', kz],
-    ]) teilchen.rotation[achse] += (soll - teilchen.rotation[achse]) * weich;
-    rumpf.position.y = HUEFTE + Math.abs(gang) * 0.015 + Math.sin(t * 1.3) * 0.005;
+    ]) teilchen.rotation[achse] += (soll - teilchen.rotation[achse]) * (laeuft ? flott : weich);
+    // Beim Gehen federt und dreht sich der Rumpf mit, im Stand verlagert er langsam das Gewicht
+    const steht = laeuft || s === 'fliegen' ? 0 : Math.sin(t * 0.8);
+    rumpf.position.y = HUEFTE + (laeuft ? Math.cos(schritt * 2) * 0.018 : Math.sin(t * 1.3) * 0.006);
+    rumpf.position.x += (steht * 0.012 - rumpf.position.x) * weich;
+    rumpf.rotation.x += ((laeuft ? 0.07 : 0) - rumpf.rotation.x) * weich;
+    rumpf.rotation.y += (gang * 0.16 - rumpf.rotation.y) * flott;
+    rumpf.rotation.z += ((laeuft ? Math.cos(schritt) * 0.045 : steht * 0.03) - rumpf.rotation.z) * flott;
     schluessel.visible = s === 'schrauben';
     becher.visible = s === 'trinken';
     antenne.scale.setScalar(1 + Math.sin(t * 1.6) * 0.15);

@@ -93,14 +93,14 @@ export function erstelleEffekte(eltern) {
     }
   }
 
-  /** gluehende: [{ x, y, mass, glut }] */
+  /** gluehende: [{ x, y, z, mass, glut }] */
   function aktualisiere(dt, zeit, gluehende) {
     zeitWert.value = zeit;
     auren.count = Math.min(MAX_AUREN, gluehende.length);
     auren.visible = auren.count > 0;
     for (let i = 0; i < auren.count; i += 1) {
       const g = gluehende[i];
-      setze(auren, i, g.x, g.y + 1.05 * g.mass, -0.75, 3.9 * g.mass);
+      setze(auren, i, g.x, g.y + 1.05 * g.mass, g.z ?? -0.75, 3.9 * g.mass);
       staerken.array[i] = g.glut;
     }
     staerken.needsUpdate = true;

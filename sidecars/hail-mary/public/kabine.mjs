@@ -343,7 +343,7 @@ export function erstelleKabine(hauptschiff) {
   return { setzeCrew, setzeUnterwegs, crew, aktualisiere, mitte, istOffen: () => auf.value > 0.6, entsorge };
 }
 
-function scheinBild() {
+export function scheinBild() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

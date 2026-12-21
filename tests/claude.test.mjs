@@ -71,6 +71,13 @@ describe('Claude-Quelle', () => {
       assert.deepEqual(daten.nachbarn, [{ id: NACHBAR, name: 'Webseite', aktivitaet: 'Schickt eine Nachricht', zustand: 'arbeitet', funk: 'toolu_7' }]);
       assert.equal(quelle.leseZustand({ conversationId: 'cccccccc-1111-2222-3333-444444444444' }).aktiv, false, 'nie eine fremde Sitzung zeigen');
       assert.equal(quelle.leseZustand().schwarm.titel, 'Claude Code', 'ohne Kennung zählt die Sitzung mit Helfern');
+      const nebenan = join(dir, 'p', `${NACHBAR}.jsonl`);
+      vor(nebenan, 2);
+      assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 1, 'arbeitet noch');
+      writeFileSync(nebenan, zeile({ type: 'assistant', message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Fertig' }] } }));
+      assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn[0].zustand, 'wartet', 'gerade fertig: noch kurz da');
+      vor(nebenan, 1);
+      assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 0, 'fertige Sitzungen fliegen weg');
       vor(join(dir, 'p', `${NACHBAR}.jsonl`), 20);
       assert.equal(quelle.leseZustand({ conversationId: SITZUNG }).nachbarn.length, 0, 'ruhende Sitzungen fliegen weiter');
     } finally {

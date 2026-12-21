@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
+import { erstelleHandwerk, welcheArbeit } from './handwerk.mjs';
 import { baueWerkzeug } from './werkzeug.mjs';
 import { holeModell } from './laden.mjs';
 import { KUGEL_RADIUS } from './masse.mjs';
@@ -67,6 +68,8 @@ const NACHBAR_BEINE = [
   [1, 4],
   [2, 3],
 ];
+
+const LAUF_TAKT = [0, 0.6, 0.4, 0.2, 0.8]; // Takt der Beine beim Laufen in der Kugel, Nachbarn nie zugleich
 
 const Y_ACHSE = new THREE.Vector3(0, 1, 0);
 
@@ -144,7 +147,7 @@ const ACHSE_Z = new THREE.Vector3(0, 0, 1);
 const WESEN_TOENUNG = [0xffe8c8, 0xc6d6e8, 0xf2c4a6, 0xc6dabf, 0xe6c4cc, 0xd2cae6];
 
 const EINLAGE_DAUER = {
-  jonglieren: 5.5, tanzen: 5, fangen: 1.8, stupsen: 2.2, strecken: 3.4, kratzen: 2.8, gucken: 4.2, trommeln: 3.6, niesen: 2.6, umkippen: 5.2, festhalten: 6, graben: 3.6,
+  jonglieren: 5.5, tanzen: 5, fangen: 1.8, stupsen: 2.2, strecken: 3.4, kratzen: 2.8, gucken: 4.2, trommeln: 3.6, niesen: 2.6, umkippen: 5.2, festhalten: 6, graben: 3.6, schreck: 1.5,
 };
 
 export function erstelleWesen(daten = {}) {
@@ -333,7 +336,7 @@ export function erstelleWesen(daten = {}) {
   modellGruppe.add(koerperGruppe);
 
   const koerperMesh = new THREE.Mesh(holeModell(`koerper${(seed >>> 8) % 3}`), steinMat);
-  koerperMesh.scale.setScalar(1.14); // großer runder Körper, wirkt freundlicher
+  koerperMesh.scale.setScalar(1.2); // großer runder Körper, wirkt freundlicher
   koerperMesh.rotation.y = BEIN_WINKEL[0] - Math.PI / 2; // Schulterblöcke genau über die Beine
   koerperGruppe.add(koerperMesh);
 
@@ -566,6 +569,7 @@ export function erstelleWesen(daten = {}) {
   modellGruppe.add(trageSteinGruppe);
 
   // 4. Pinnwand-Zettel
+  const handwerk = erstelleHandwerk(modellGruppe, trackGeo, { stein: akzentSteinMat, dunkel: dunkelSteinMat, glimmen: ritzMat });
   const zettelGruppe = new THREE.Group();
   const zettelBlatt = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.26, 0.3, 0.022)),
@@ -615,6 +619,7 @@ export function erstelleWesen(daten = {}) {
   // =========================================================================
   let zustand = daten.zustand || 'wartet';
   let arbeitsArt = daten.arbeitsArt || 'tippen';
+  let letzteArbeit = null;
   let bereich = null; // Themenraum, in dem das Wesen arbeitet
   let hervorgehoben = false;
   let traegtZettel = false;
@@ -680,6 +685,7 @@ export function erstelleWesen(daten = {}) {
     for (const f of funken) f.visible = false;
     tabletGruppe.visible = false;
     trageSteinGruppe.visible = false;
+    handwerk.zeige(null);
   }
 
   // Initiale Pose einmal sauber berechnen
@@ -783,6 +789,16 @@ export function erstelleWesen(daten = {}) {
         if (b.index < 2) stelleHand(b, b.index ? -0.36 : 0.36, 0.95, 0.42, true);
         else stelleFuss(b);
       }
+    } else if (art === 'schreck') {
+      // Hüpft vor Schreck hoch, landet weich und schüttelt sich kurz
+      const hoch = z < 0.5 ? Math.sin((z / 0.5) * Math.PI) : 0;
+      const landung = z >= 0.5 ? Math.exp(-(z - 0.5) * 7) * Math.sin((z - 0.5) * 16) : 0;
+      stelleKoerper(z > 0.7 ? Math.sin(z * 40) * 0.02 * an : 0, koerperRuheY - landung * 0.16, 0, -0.22 * hoch, 0);
+      for (const b of beine) {
+        if (b.index < 2) stelleHand(b, (b.index ? -1 : 1) * 0.55, 0.12 + hoch * 0.85, 0.4, true);
+        else stelleFuss(b, 1 - hoch * 0.25);
+      }
+      modellGruppe.position.y = hoch * 0.36;
     } else if (art === 'strecken') {
       // Ganz lang machen, zittern und wieder zusammensacken
       const hoch = Math.sin(Math.min(1, z / dauer) * Math.PI);
@@ -1289,10 +1305,18 @@ export function erstelleWesen(daten = {}) {
       return;
     }
 
-    // ARBEITEN (zustand === 'arbeitet'): haemmern | tippen | tragen
-    // Im Themenraum greifen sie immer wieder zum passenden Gegenstand, gehämmert wird nur im Technikraum
-    const zumWerkzeug = bereich && (Math.floor(tp / 7) % 2 === 1 || (arbeitsArt === 'haemmern' && bereich !== 'technik'));
-    const jetzt = zumWerkzeug ? 'tragen' : arbeitsArt;
+    // ARBEITEN (zustand === 'arbeitet'): alle paar Sekunden etwas anderes, passend zum Raum (handwerk.mjs)
+    const ta = tp + (seed % 47); // versetzt, damit Nachbarn nicht im Gleichtakt arbeiten
+    const jetzt = welcheArbeit(arbeitsArt, bereich, ta);
+    if (jetzt !== letzteArbeit) versteckeAlleRequisiten();
+    letzteArbeit = jetzt;
+    const koerper = (dy, rx, rz) => stelleKoerper(0, koerperRuheY + dy, 0.03, rx, rz + neugierNeig * 0.3);
+    if (handwerk.arbeite(jetzt, reduziert ? 1 : ta, koerper, (i, x, y, z) => stelleHand(beine[i], x, y, z, true))) {
+      for (const b of beine) if (b.index > 1) stelleFuss(b);
+      ritzMat.emissiveIntensity = zielGlimmen + 0.1;
+      aktuelleKopfHoehe = 1.16;
+      return;
+    }
     if (jetzt === 'haemmern') {
       tabletGruppe.visible = false;
       trageSteinGruppe.visible = false;
@@ -1394,6 +1418,14 @@ export function erstelleWesen(daten = {}) {
     const { x, y, z } = gruppe.position;
     grundSkala += (zielSkala - grundSkala) * (reduziert ? 1 : 1 - Math.exp(-dt * 4));
     aktualisiere(dt, zeit, reduziert);
+    if (daten.immerKugel) {
+      const [dx, dz] = [gruppe.position.x - x, gruppe.position.z - z];
+      if (Math.abs(dx) + Math.abs(dz) > 0.0001) {
+        gangWeg += Math.hypot(dx, dz);
+        gangBlick = Math.atan2(dx, dz);
+      }
+      laufeInKugel(dt);
+    }
     bewegeZeichen(zeit + (seed % 100) * 0.17, reduziert);
     const unterwegs = daten.immerKugel || (daten.inKugel && laufPfad && pfadIndex < laufPfad.length) ? 1 : 0;
     kugelGrad = reduziert ? unterwegs : kugelGrad + (unterwegs - kugelGrad) * (1 - Math.exp(-dt * 6));
@@ -1418,8 +1450,53 @@ export function erstelleWesen(daten = {}) {
     kugel.rotateOnWorldAxis(ACHSE_X, (p.z - z) / KUGEL_RADIUS);
   }
 
+  // Laufrad: Rollt die Kugel, laufen die Beine passend zum Weg darin mit
+  let gang = 0; // 0 steht, 1 läuft
+  let gangPhase = 0;
+  let gangBlick = 0;
+  let gangWeg = 0;
+  const arm = { staerke: 0, winkel: 0, seite: 1 };
+
+  function laufeInKugel(dt) {
+    const weg = gangWeg / grundSkala;
+    gangWeg = 0;
+    gang += (clamp(weg / Math.max(dt, 0.001) / 0.6, 0, 1) - gang) * (1 - Math.exp(-dt * 9));
+    gangPhase += weg * 1.25;
+    if (gang < 0.01 && arm.staerke < 0.01) return;
+    const k = koerperGruppe;
+    gruppe.rotation.y += kuerzesterWinkel(gruppe.rotation.y, gangBlick) * gang;
+    gruppe.rotation.y *= 1 - arm.staerke;
+    k.position.y += (koerperRuheY + Math.abs(Math.sin(gangPhase * Math.PI * 2)) * 0.04 - k.position.y) * gang;
+    k.rotation.x += (0.16 - k.rotation.x) * gang;
+    k.rotation.z += (Math.sin(gangPhase * Math.PI * 2) * 0.08 - k.rotation.z) * gang;
+    k.rotation.z += (arm.seite * (arm.winkel - 0.9) * 0.17 - k.rotation.z) * arm.staerke;
+    for (const b of beine) {
+      const u = (gangPhase + LAUF_TAKT[b.index]) % 1;
+      const luft = Math.max(0, (u - 0.6) / 0.4);
+      const vor = u < 0.6 ? 0.24 - (u / 0.6) * 0.48 : -0.24 + luft * luft * (3 - 2 * luft) * 0.48;
+      tmpFootTarget.set(b.ruheFussLokal.x * 0.9, 0.03 + Math.sin(luft * Math.PI) * 0.22 + vor * vor * 0.6, b.ruheFussLokal.z * 0.9 + vor);
+      tmpLokal.copy(b.aktuellFussLokal).lerp(tmpFootTarget, gang);
+      if (b.index === (arm.seite > 0 ? 0 : 1)) {
+        tmpFootTarget.set(arm.seite * (0.25 + Math.cos(arm.winkel) * 0.8), 0.62 + Math.sin(arm.winkel) * 0.8, 0.35);
+        tmpLokal.lerp(tmpFootTarget, arm.staerke);
+      }
+      loeseBeinIK(b, tmpFootTarget.copy(tmpLokal));
+    }
+  }
+
+  /** Hebt den Arm auf der Seite (1 rechts, -1 links). winkel: 0 nach vorn, PI/2 nach oben, darüber nach hinten. */
+  function hebeArm(staerke, winkel, seite) {
+    Object.assign(arm, { staerke, winkel, seite });
+  }
+  function holeHand(ziel) {
+    return beine[arm.seite > 0 ? 0 : 1].fussMesh.getWorldPosition(ziel);
+  }
+
   /** Dreht die Kugel, wenn jemand von außen das Wesen bewegt. */
   function rolle(dx, dz) {
+    const weit = Math.hypot(dx, dz);
+    gangWeg += weit;
+    if (weit > 0.0001) gangBlick = Math.atan2(dx, dz);
     kugel.rotateOnWorldAxis(ACHSE_Z, -dx / KUGEL_RADIUS);
     kugel.rotateOnWorldAxis(ACHSE_X, dz / KUGEL_RADIUS);
   }
@@ -1449,6 +1526,8 @@ export function erstelleWesen(daten = {}) {
     setzeBereich,
     laufePfad,
     rolle,
+    hebeArm,
+    holeHand,
     setzeGroesse,
     setzeZettel,
     spieleZettelAufhaengen,

@@ -120,7 +120,9 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
       return true;
     }
     const raum = holeRaeume().find((r) => r.id === lauf.raumId);
-    if (raum) ziel.set(raum.cx + raum.breite * 0.4, raum.floorY - 0.3, 1.5);
+    // Besuch schwebt neben dem Raum vor dem Gang, da steht sonst niemand
+    if (raum && lauf.art === 'besuch') ziel.set(raum.cx + raum.breite * 0.5 + 1.95, raum.floorY + 0.35, 1.1);
+    else if (raum) ziel.set(raum.cx + raum.breite * 0.4, raum.floorY - 0.3, 1.5);
     return Boolean(raum);
   }
   function wechsle(phase) {
@@ -133,6 +135,11 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
   function starte(art) {
     if (!NOTFAELLE[art] || (lauf?.art === art && !lauf.ende)) return;
     sofort = art;
+    if (lauf) lauf.ende = true;
+  }
+  /** Schaltet aus, was läuft oder gewählt ist: Der Astronaut fliegt heim. */
+  function stoppe() {
+    sofort = null;
     if (lauf) lauf.ende = true;
   }
   /** Ruhe (false): Nichts geht von selbst kaputt, was läuft, wird zu Ende gebracht. */
@@ -179,7 +186,7 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
       lauf.zeit = lauf.flug * umkehr(1 - weich(lauf.zeit / lauf.flug));
       lauf.phase = 'heim';
     }
-    lauf.zeit += dt * (lauf.ende && lauf.phase === 'arbeit' ? EILE : 1);
+    lauf.zeit += dt * (lauf.ende && lauf.phase !== 'heim' ? EILE : 1);
     const { art } = lauf;
     // Der Raum kann verschwinden, wenn der Swarm sich ändert: dann fliegt er einfach heim
     if (!setzeZiele() && lauf.phase !== 'heim') wechsle('heim');
@@ -201,7 +208,8 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
       a.position.y += Math.sin(zeit * 1.6) * 0.08;
       a.rotation.z = Math.sin(zeit * 0.9) * 0.06;
       a.scale.setScalar(GROSS);
-      astronaut.haltung(art === 'besuch' ? 'winken' : 'schrauben');
+      // Beim Besuch schaut er erst hinein und winkt dann
+      astronaut.haltung(art !== 'besuch' ? 'schrauben' : z % 5 < 2.2 ? 'zeigen' : 'winken', -1);
       if (z > NOTFAELLE[art].arbeit) {
         meldung.geschafft = true;
         wechsle('heim');
@@ -273,6 +281,7 @@ export function erstelleNotfaelle(eltern, hauptschiff, holeRaeume, sofort = null
     gruppe,
     aktualisiere,
     starte,
+    stoppe,
     setzeZufall,
     entsorge() {
       eltern.remove(gruppe);

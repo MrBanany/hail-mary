@@ -96,70 +96,50 @@ def ort(x=0, y=0, z=0, rx=0, ry=0, rz=0):
 HELL, MITTEL, DUNKEL = (0.72, 0.63, 0.53), (0.50, 0.42, 0.35), (0.27, 0.22, 0.19)
 
 
+def klotz(rnd, radien, punkte=11, form=None):
+    """Einfacher Low-Poly-Stein: wenige große, klare Flächen."""
+    return brocken(rnd, radien, punkte, 0.07, 0.012, form)
+
+
 def wesen_koerper(rnd):
+    """Runder Panzer aus wenigen großen Platten, dunkle Fugen dazwischen."""
     t = Teil()
-    t.dazu(brocken(rnd, (0.27, 0.27, 0.17), 26), DUNKEL, ort(0, 0, 0), kante=1.12, rnd=rnd)
+    t.dazu(klotz(rnd, (0.34, 0.34, 0.2), 20), DUNKEL, streuung=0.03, rnd=rnd)
     for i in range(5):
         w = i / 5 * TAU
-        # Schulterblock über jedem Bein
-        t.dazu(brocken(rnd, (0.13, 0.115, 0.11), 18), MITTEL, ort(0, 0, 0, rz=w) @ ort(0.27, 0, 0.01, ry=0.25), kante=1.15, rnd=rnd)
-        # Zwei überlappende Panzerplatten zwischen den Beinen, wie Schieferschichten
-        z = w + TAU / 10
-        t.dazu(brocken(rnd, (0.17, 0.155, 0.05), 18, 0.14), HELL, ort(0, 0, 0, rz=z) @ ort(0.2, 0, 0.1, ry=0.62), kante=1.11, rnd=rnd)
-        t.dazu(brocken(rnd, (0.12, 0.125, 0.04), 16, 0.14), MITTEL, ort(0, 0, 0, rz=z) @ ort(0.255, 0, -0.01, ry=1.05), kante=1.15, rnd=rnd)
-        # Obere Schuppe über der Schulter
-        t.dazu(brocken(rnd, (0.13, 0.1, 0.045), 16, 0.14), MITTEL, ort(0, 0, 0, rz=w) @ ort(0.17, 0, 0.165, ry=0.4), kante=1.15, rnd=rnd)
-    # Kuppe aus drei verschobenen Schichten
-    t.dazu(brocken(rnd, (0.175, 0.16, 0.05), 18, 0.12), HELL, ort(0.01, 0, 0.215, rx=0.06), kante=1.10, rnd=rnd)
-    t.dazu(brocken(rnd, (0.115, 0.125, 0.045), 16, 0.12), MITTEL, ort(-0.025, 0.015, 0.262, ry=-0.1), kante=1.15, rnd=rnd)
-    t.dazu(brocken(rnd, (0.06, 0.07, 0.035), 14, 0.12), HELL, ort(0.0, -0.015, 0.3, rx=0.15), kante=1.10, rnd=rnd)
-    # Unterseite
-    t.dazu(brocken(rnd, (0.2, 0.2, 0.09), 18), DUNKEL, ort(0, 0, -0.13), kante=1.15, rnd=rnd)
-    # Insgesamt höher und wuchtiger
-    t.flaechen = [([Vector((v.x * 1.12, v.y * 1.12, v.z * 1.42)) for v in q], f) for q, f in t.flaechen]
-    t.schatten(0.26, 0.85)
+        t.dazu(klotz(rnd, (0.13, 0.13, 0.13), 12), MITTEL, ort(rz=w) @ ort(0.3, 0, 0.02), streuung=0.04, kante=1.12, rnd=rnd)
+        t.dazu(klotz(rnd, (0.17, 0.175, 0.07), 12), HELL, ort(rz=w + TAU / 10) @ ort(0.205, 0, 0.125, ry=0.62), streuung=0.04, kante=1.1, rnd=rnd)
+    t.dazu(klotz(rnd, (0.19, 0.19, 0.075), 12), HELL, ort(0, 0, 0.225), streuung=0.04, kante=1.1, rnd=rnd)
+    t.flaechen = [([Vector((v.x * 1.12, v.y * 1.12, v.z * 1.3)) for v in q], f) for q, f in t.flaechen]
+    t.schatten(0.26, 0.55)
     return t
 
 
-def glied(rnd, r_unten, r_mitte, r_oben, farben, platten):
-    """Beinsegment der Länge 1 entlang Z, von -0.5 bis 0.5, mit überlappenden Steinplatten."""
+def glied(rnd, r_unten, r_mitte, r_oben, farbe, platte):
+    """Beinsegment der Länge 1 entlang Z, von -0.5 bis 0.5: ein sechskantiger Stein mit einer Panzerplatte."""
     t = Teil()
-
-    def huelle(z):
-        return r_unten + (r_mitte - r_unten) * min(1, (z + 0.5) * 2) if z < 0 else r_mitte + (r_oben - r_mitte) * z * 2
-
     bm = bmesh.new()
-    for k in range(6):
-        z = -0.5 + k / 5
+    for z, r in ((-0.5, r_unten * 0.8), (-0.38, r_unten), (0.05, r_mitte), (0.38, r_oben), (0.5, r_oben * 0.8)):
         for i in range(6):
-            w = i / 6 * TAU + k * 0.5
-            r = huelle(z) * rnd.uniform(0.82, 1.05)
-            bm.verts.new((r * math.cos(w), r * math.sin(w), z))
+            w = i / 6 * TAU
+            s = r * rnd.uniform(0.95, 1.05)
+            bm.verts.new((s * math.cos(w), s * math.sin(w), z))
     erg = bmesh.ops.convex_hull(bm, input=bm.verts)
     bmesh.ops.delete(bm, geom=[v for v in erg["geom_interior"] if isinstance(v, bmesh.types.BMVert)], context="VERTS")
-    t.dazu(bm, farben[1], kante=1.2, rnd=rnd)
-    for k in range(platten):
-        z = -0.36 + 0.74 * k / max(1, platten - 1)
-        w = k * 2.2 + rnd.uniform(-0.3, 0.3)
-        r = huelle(z)
-        t.dazu(
-            brocken(rnd, (r * 0.42, r * 0.95, 0.2), 14, 0.14, 0.006), farben[0] if k % 2 else farben[2],
-            ort(0, 0, z, rz=w) @ ort(r * 0.82, 0, 0, ry=0.1), kante=1.25, rnd=rnd)
-    t.schatten(0.12, 0.6)
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.2, verts=bm.verts, edges=bm.edges)
+    t.dazu(bm, farbe, streuung=0.05, rnd=rnd)
+    t.dazu(klotz(rnd, (r_mitte * 0.5, r_mitte * 0.95, 0.3), 12), platte, ort(r_mitte * 0.72, 0, 0.02), streuung=0.04, kante=1.12, rnd=rnd)
     return t
 
 
 def wesen_hand(rnd):
-    """Drei kräftige, zweigliedrige Finger. Außen ist -Y (wird in three.js zu +Z)."""
+    """Drei kräftige Finger, jeder ein Stein. Außen ist -Y (wird in three.js zu +Z)."""
     t = Teil()
-    t.dazu(brocken(rnd, (0.062, 0.06, 0.055), 16), MITTEL, ort(0, 0, 0.07), kante=1.3, rnd=rnd)
-    for w in (-0.95, 0.0, 0.95):
-        m = ort(0, 0, 0, rz=w)
-        t.dazu(brocken(rnd, (0.036, 0.07, 0.034), 14), HELL, m @ ort(0, -0.075, 0.055, rx=0.35), kante=1.2, rnd=rnd)
-        spitz = lambda v: Vector((v.x * (1 + v.y * 9), v.y, v.z * (1 + v.y * 9)))
-        t.dazu(brocken(rnd, (0.03, 0.062, 0.03), 14, 0.08, 0.005, spitz), DUNKEL, m @ ort(0, -0.155, 0.012, rx=0.55), kante=1.4, rnd=rnd)
-    t.flaechen = [([v * 1.3 for v in q], f) for q, f in t.flaechen]
-    t.schatten(0.1, 0.6)
+    t.dazu(klotz(rnd, (0.085, 0.085, 0.07), 11), MITTEL, ort(0, 0, 0.075), kante=1.12, rnd=rnd)
+    for w in (-1.0, 0.0, 1.0):
+        spitz = lambda v: Vector((v.x * (1 + v.y * 4.5), v.y, v.z * (1 + v.y * 4.5)))
+        t.dazu(klotz(rnd, (0.046, 0.11, 0.046), 11, spitz), HELL, ort(rz=w) @ ort(0, -0.13, 0.045, rx=0.38), streuung=0.04, kante=1.12, rnd=rnd)
+    t.flaechen = [([v * 1.25 for v in q], f) for q, f in t.flaechen]
     return t
 
 
@@ -452,10 +432,10 @@ if __name__ == "__main__":
     for k in range(3):
         teile[f"koerper{k}"] = wesen_koerper(random.Random(11 + k * 7))
     rnd = random.Random(42)
-    teile["ober"] = glied(rnd, 0.088, 0.118, 0.1, (HELL, MITTEL, DUNKEL), 5)
-    teile["unter"] = glied(rnd, 0.1, 0.1, 0.058, (MITTEL, DUNKEL, HELL), 5)
+    teile["ober"] = glied(rnd, 0.092, 0.122, 0.105, MITTEL, HELL)
+    teile["unter"] = glied(rnd, 0.108, 0.11, 0.066, MITTEL, HELL)
     knie = Teil()
-    knie.dazu(brocken(rnd, (0.122, 0.122, 0.115), 16), MITTEL, kante=1.15, rnd=rnd)
+    knie.dazu(klotz(rnd, (0.125, 0.125, 0.12), 12), DUNKEL, kante=1.15, rnd=rnd)
     teile["knie"] = knie
     teile["hand"] = wesen_hand(rnd)
     teile["schiff"], teile["schiffLicht"] = menschenschiff(random.Random(3))

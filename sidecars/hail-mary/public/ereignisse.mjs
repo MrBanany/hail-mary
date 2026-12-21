@@ -266,6 +266,11 @@ export function erstelleEreignisse(eltern, sofort = null) {
     sofort = art;
     if (laeuft) laeuft.ende ??= laeuft.zeit;
   }
+  /** Schaltet aus, was läuft oder gewählt ist: Es klingt sanft aus. */
+  function stoppe() {
+    sofort = null;
+    if (laeuft) laeuft.ende ??= laeuft.zeit;
+  }
   /** Ruhe (false): Nichts kommt von selbst, was läuft, klingt aus. */
   function setzeZufall(an) {
     neuPlanen = Boolean(an) && !vonSelbst;
@@ -379,6 +384,7 @@ export function erstelleEreignisse(eltern, sofort = null) {
     gruppe,
     aktualisiere,
     starte,
+    stoppe,
     setzeZufall,
     entsorge() {
       eltern.remove(gruppe, glut);

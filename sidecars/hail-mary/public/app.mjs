@@ -126,7 +126,23 @@ camera.position.set(0, 1.5, 22);
 const bau = erstelleBau(scene, camera, canvas, { reduziert: bewegungReduziert, ereignis: new URLSearchParams(window.location.search).get('ereignis'), notfall: new URLSearchParams(window.location.search).get('notfall') });
 
 const kabine = erstelleKabine(bau.hauptschiff);
-const menue = erstelleMenue(document.body, bau, () => bewegungReduziert);
+const menue = erstelleMenue(document.body, {
+  setzeZufall: bau.setzeZufall,
+  starteEreignis: bau.starteEreignis,
+  starteNotfall: bau.starteNotfall,
+  stoppeEreignis: bau.stoppeEreignis,
+  stoppeNotfall: bau.stoppeNotfall,
+  rufeRocky() {
+    if (!wesenMap.size) return;
+    rundgang.rufeRocky();
+    folgtGast = null;
+    begleiteGast('__aufseher__');
+  },
+  schickeRockyHeim() {
+    rundgang.schickeRockyHeim();
+    if (folgtGast === '__aufseher__') begleiteGast('__aufseher__');
+  },
+}, () => bewegungReduziert);
 
 // Zustand der Darstellung
 const wesenMap = new Map(); // id -> { wesen, daten, labelEl, punktEl, nameEl, aufgabeEl, kammerId, slotIndex }
@@ -264,18 +280,25 @@ const rundgang = erstelleRundgang(scene, {
   holeStart: () => bau.hauptschiff.position,
   holeLeute: (raumId) => [...wesenMap.values()]
     .filter((e) => e.kammerId === raumId && !e.graebtAb && e.wesen.gruppe.position.y < (bau.holeRaum(raumId)?.floorY ?? 0) + 0.5)
-    .map((e) => ({ x: e.wesen.gruppe.position.x, arbeitet: e.daten.zustand === 'arbeitet', wesen: e.wesen, eintrag: e })),
+    .map((e) => ({ x: e.wesen.gruppe.position.x, heim: bau.holeAnker(raumId, e.slotIndex)?.x, arbeitet: e.daten.zustand === 'arbeitet', wesen: e.wesen, eintrag: e })),
   darf: () => wesenMap.size > 0 && !kabine.istOffen() && !draussen,
   // Kurz zusammenzucken, dann mit vollem Eifer weiter
   beiKnall({ wesen, eintrag }) {
-    wesen.spieleEinlage('strecken');
+    wesen.spieleEinlage('schreck');
     eintrag.glut = 1;
   },
 });
 
-/** Ein Klick auf Astronaut oder Rocky: Die Kamera geht mit. */
+/** Ein Klick auf Astronaut oder Rocky: Die Kamera geht mit. Noch ein Klick: wieder alles zeigen. */
+let folgtGast = null;
 function begleiteGast(id) {
+  const schon = folgtGast === id;
   waehleWesen(null);
+  if (schon) {
+    bau.zeigeAlles();
+    return;
+  }
+  folgtGast = id;
   const folge = () => {
     const p = rundgang.gaeste.get(id).gruppe.position;
     return { x: p.x, y: p.y + 0.9, z: 0 };
@@ -406,9 +429,18 @@ function planeWege() {
     && bau.holeBereich(e.kammerId) && ![...wesenMap.values()].some((a) => a.zurueckAb && a.kammerId === e.kammerId));
   naechsterWeg = gesamtZeit + Math.max(1.2, 6 / Math.max(1, frei.length));
   const e = frei.length && eineAus(frei);
-  if (!e) return;
+  // Kommt gerade Astronaut oder Rocky in den Raum, bleiben alle an ihrem Platz
+  if (!e || [...rundgang.gaeste.values()].some((g) => g.unterwegs && (g.raum === e.kammerId || g.hin === e.kammerId))) return;
   const raum = bau.holeRaum(e.kammerId);
-  const seite = Math.random() < 0.6 ? 1 : -1;
+  const start = e.wesen.gruppe.position.x;
+  const andere = [...wesenMap.values()].filter((a) => a !== e && a.kammerId === e.kammerId).map((a) => a.wesen.gruppe.position.x);
+  // Nur dorthin, wo niemand im Weg steht
+  const seiten = [1, -1].filter((s) => {
+    const ziel = raum.cx + s * raum.breite * 0.24;
+    return !andere.some((x) => x > Math.min(start, ziel) - 1.4 && x < Math.max(start, ziel) + 1.4 && Math.abs(x - start) > Math.abs(x - ziel));
+  });
+  if (!seiten.length) return;
+  const seite = seiten.length > 1 && Math.random() < 0.4 ? -1 : seiten[0];
   e.wegVon = e.platz;
   e.zurueckAb = gesamtZeit + 4.5;
   e.wesen.laufePfad([{ x: raum.cx + seite * raum.breite * 0.24, y: raum.floorY, z: 0.6 }], () => e.wesen.spieleEinlage(eineAus(['trommeln', 'gucken', 'kratzen']), seite));
@@ -524,6 +556,12 @@ function aktualisiereEffekte(dt) {
     if (zeige === 'feuerwerk' && arbeitet && gesamtZeit % 3 < dt) effekte.feuerwerk(e.arbeitsplatz.x, e.arbeitsplatz.y + 2.3);
     if (e.glut > 0.02) gluehende.push({ x: e.wesen.gruppe.position.x, y: e.wesen.gruppe.position.y, mass: e.wesen.gruppe.scale.x, glut: e.glut });
   }
+  // Rocky hat immer einen Hauch Aura. Schaut man ihn aus der Nähe an, lodert sie auf
+  const rocky = rundgang.gaeste.get('__aufseher__');
+  const { x, y, z } = rocky.gruppe.position;
+  const nah = rocky.gruppe.visible && camera.position.z < 16 && Math.hypot(camera.position.x - x, camera.position.y - y - 0.9) < 2.5;
+  rocky.aura += ((rocky.gruppe.visible ? (nah ? 0.8 : 0.25) : 0) - rocky.aura) * (1 - Math.exp(-dt * 2.5));
+  if (rocky.aura > 0.02) gluehende.push({ x, y: y - 0.05, z: z - 0.35, mass: 0.68, glut: rocky.aura * 0.4 });
   effekte.aktualisiere(dt, gesamtZeit, gluehende);
   if (zeige === 'buddeln' && gesamtZeit > 3 && gesamtZeit % 8 < dt) bau.buddleAlles();
 }
@@ -712,6 +750,12 @@ function aktualisiereDetailKarte() {
 }
 
 function waehleWesen(helferId) {
+  folgtGast = null;
+  // Nochmal auf dasselbe Wesen: Auswahl wieder aus
+  if (helferId && helferId === ausgewaehlteId) {
+    helferId = null;
+    bau.zeigeAlles();
+  }
   ausgewaehlteId = helferId || null;
 
   for (const [id, eintrag] of wesenMap.entries()) {
@@ -723,8 +767,10 @@ function waehleWesen(helferId) {
   if (ausgewaehlteId && wesenMap.has(ausgewaehlteId)) {
     const pos = wesenMap.get(ausgewaehlteId).wesen.gruppe.position;
     const istSchmal = window.innerWidth <= 560;
+    // Die Karte rechts soll das Wesen nicht verdecken
+    const proPixel = (2 * 10.2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / window.innerHeight;
     bau.fokussierePunkt({
-      x: pos.x,
+      x: istSchmal ? pos.x : pos.x + 150 * proPixel,
       y: istSchmal ? pos.y - 1.05 : pos.y + 0.4,
       z: pos.z,
     });
@@ -1204,10 +1250,11 @@ function schleife(jetztMs) {
   reagiereAufEreignis(ereignis);
   const notfall = bau.holeNotfall();
   reagiereAufNotfall(notfall);
-  menue.aktualisiere(ereignis, notfall);
+  menue.aktualisiere(ereignis, notfall, rundgang.rockyGerufen());
   if (!bewegungReduziert) aktualisiereEffekte(dt);
   rundgang.aktualisiere(dt, gesamtZeit, bewegungReduziert);
   const [mensch, aufseher] = rundgang.gaeste.values();
+  if (draussen && mensch.unterwegs) rundgang.astronautWeg();
   kabine.setzeUnterwegs(draussen || mensch.unterwegs, aufseher.unterwegs);
   planeEinlage();
   planeWege();
