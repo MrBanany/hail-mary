@@ -33,7 +33,11 @@ it('Astronaut geht seine Runde, das Kugelwesen rollt, die Subagenten bleiben in 
   }
   for (const [name, [von, bis]] of Object.entries(weite)) assert.ok(bis - von > 1, `${name} bewegt sich kaum`);
 
+  kabine.setzeCrew([], { zustand: 'arbeitet', aktivitaet: 'Liest a.md' });
+  assert.equal(kabine.crew.get('__pilot__').daten.aktivitaet, 'Liest a.md');
+  assert.equal(kabine.crew.get('__pilot__').daten.zustand, 'arbeitet');
   kabine.setzeCrew([]);
+  assert.equal(kabine.crew.get('__pilot__').daten.zustand, 'wartet');
   assert.equal(kabine.crew.size, 1); // nur die Hauptsitzung bleibt
   kabine.entsorge();
 });

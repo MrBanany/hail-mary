@@ -205,8 +205,8 @@ function zeigeKabine() {
 
 // Schilder der Bewohner in der Kabine, nur bei offener Kabine zu sehen
 const crewSchilder = new Map();
-function aktualisiereCrew(liste) {
-  kabine.setzeCrew(liste);
+function aktualisiereCrew(liste, chef) {
+  kabine.setzeCrew(liste, chef);
   for (const [id, schild] of crewSchilder) {
     if (kabine.crew.has(id)) continue;
     schild.labelEl.remove();
@@ -661,7 +661,7 @@ function verarbeiteZustand(daten) {
   letzterZustand = daten;
   versteckeFehler();
   aktualisiereKopfzeile(daten);
-  aktualisiereCrew(Array.isArray(daten.subagenten) ? daten.subagenten : []);
+  aktualisiereCrew(Array.isArray(daten.subagenten) ? daten.subagenten : [], daten.helfer?.find((h) => h.rolle === 'koordinator'));
 
   // Leer-Zustand
   if (!daten.aktiv) {

@@ -241,11 +241,12 @@ export function erstelleKabine(hauptschiff) {
     schein.material.opacity = 0.36 + (reduziert ? 0 : Math.sin(zeit * 1.6) * 0.1);
   }
 
-  function setzeCrew(neueListe) {
+  /** chef: der Koordinator des Schwarms. Er und der Astronaut sind dieselbe Hauptsitzung. */
+  function setzeCrew(neueListe, chef) {
     const geaendert = JSON.stringify(neueListe) !== JSON.stringify(liste);
     liste = neueListe;
     if (geaendert) maleMitte();
-    const pilot = { id: '__pilot__', name: 'Hauptsitzung', aktivitaet: '', zustand: liste.some((a) => a.zustand === 'arbeitet') ? 'arbeitet' : 'wartet' };
+    const pilot = { id: '__pilot__', name: 'Hauptsitzung', aktivitaet: chef?.aktivitaet || 'arbeitet', zustand: [chef, ...liste].some((a) => a?.zustand === 'arbeitet') ? 'arbeitet' : 'wartet' };
     crew.set(pilot.id, { wesen: astronaut, daten: pilot, platz: -1 });
     const neu = liste.slice(0, PLAETZE.length);
     for (const [id, e] of crew) {
