@@ -462,6 +462,12 @@ export function erstelleBau(scene, camera, domElement, optionen = {}) {
     hauptschiff: schiff.hauptschiff,
     holeEreignis: () => ereignis,
     holeNotfall: () => notfall,
+    starteEreignis: ereignisse.starte,
+    starteNotfall: notfaelle.starte,
+    setzeZufall(an) {
+      ereignisse.setzeZufall(an);
+      notfaelle.setzeZufall(an);
+    },
     setzeSparsam(an) {
       sparsam = an;
       schiff.setzeSparsam(an);

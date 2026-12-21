@@ -4,6 +4,7 @@ import { erstelleEffekte, neueGlut } from './effekte.mjs';
 import { setzeEinfacheMaterialien } from './sparsam.mjs';
 import { arbeitsText, erstelleTafel } from './arbeit.mjs';
 import { erstelleKabine } from './kabine.mjs';
+import { erstelleMenue } from './menue.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import { erstelleBau } from './bau.mjs';
 import { erstelleWesen } from './wesen.mjs';
@@ -121,6 +122,7 @@ camera.position.set(0, 1.5, 22);
 const bau = erstelleBau(scene, camera, canvas, { reduziert: bewegungReduziert, ereignis: new URLSearchParams(window.location.search).get('ereignis'), notfall: new URLSearchParams(window.location.search).get('notfall') });
 
 const kabine = erstelleKabine(bau.hauptschiff);
+const menue = erstelleMenue(document.body, bau, () => bewegungReduziert);
 
 // Zustand der Darstellung
 const wesenMap = new Map(); // id -> { wesen, daten, labelEl, punktEl, nameEl, aufgabeEl, kammerId, slotIndex }
@@ -1079,7 +1081,9 @@ function schleife(jetztMs) {
   const ereignis = bau.holeEreignis();
   if (ereignis.art === 'sturm' && ereignis.staerke > 0.3) naechsteEinlage = gesamtZeit + 2;
   reagiereAufEreignis(ereignis);
-  reagiereAufNotfall(bau.holeNotfall());
+  const notfall = bau.holeNotfall();
+  reagiereAufNotfall(notfall);
+  menue.aktualisiere(ereignis, notfall);
   if (!bewegungReduziert) aktualisiereEffekte(dt);
   planeEinlage();
   planeWege();
