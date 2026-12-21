@@ -1,19 +1,20 @@
 import { waehleBereich } from './bereiche.mjs';
 
-// Jeder Helfer bekommt einen kurzen Rufnamen wie Rocky, passend zu dem, was er macht.
-// Der echte Name bleibt in der Detail-Karte stehen.
+// Jeder Helfer bekommt einen Rufnamen wie aus einem alten englischen Dorf: vorn seine Arbeit, hinten
+// -worth, -wick, -bury, -by oder -ington. Der echte Name bleibt in der Detail-Karte stehen.
 
 const NAMEN = {
-  technik: ['Skripty', 'Bugsy', 'Codey', 'Loopy', 'Hacky', 'Tippsy', 'Klammerl', 'Bitsy', 'Lua-Lutz', 'Debuggo', 'Nullo', 'Kompilo'],
-  labor: ['Lupo', 'Checky', 'Testo', 'Prüfus', 'Schnüffel', 'Häkchen', 'Pingel', 'Sherlock', 'Piepsi', 'Zweifli'],
-  atelier: ['Klecksi', 'Pixel', 'Pinselo', 'Kritzel', 'Bunti', 'Farbo', 'Knipsi', 'Glitzer', 'Picasso', 'Schnörkel'],
-  musik: ['Brummi', 'Trällo', 'Beatsy', 'Bongo', 'Summsi', 'Dudel', 'Tröti', 'Klimper', 'Bassy', 'Pfeifo'],
-  karten: ['Kompasso', 'Wegi', 'Globi', 'Stolper', 'Kolumbo', 'Inselino', 'Atlas', 'Pfadi', 'Umwegi', 'Hügel'],
-  zahlen: ['Zähli', 'Rechno', 'Pi', 'Summo', 'Abakus', 'Prozento', 'Münzi', 'Nuller', 'Plusi', 'Statisto'],
-  bibliothek: ['Lesi', 'Notizo', 'Schmöki', 'Zettel', 'Blätter', 'Tinti', 'Schlaubi', 'Wiki', 'Eselsohr', 'Kapitelo'],
-  rest: ['Kiesel', 'Krümel', 'Murmel', 'Brocko', 'Kuller', 'Quarzi', 'Geröllo', 'Granito', 'Schotti', 'Flinti', 'Kobold', 'Knirps', 'Bröckchen', 'Lavo'],
+  technik: ['Bugsworth', 'Codington', 'Scriptbury', 'Loopwick', 'Byteworth', 'Hackaby', 'Patchwick', 'Glitchbury', 'Debugsby', 'Nullworth', 'Compilton', 'Luaby'],
+  labor: ['Checkworth', 'Testington', 'Proofbury', 'Sniffwick', 'Doubtworth', 'Probeby', 'Quibblewick', 'Auditbury', 'Snoopington', 'Clueworth'],
+  atelier: ['Pixelworth', 'Paintbury', 'Doodlewick', 'Sketchington', 'Splotworth', 'Brushby', 'Glitterby', 'Canvasbury', 'Inkington', 'Colourwick'],
+  musik: ['Humsworth', 'Bassington', 'Drumbury', 'Fiddlewick', 'Tootsworth', 'Beatsby', 'Chimewick', 'Tunesbury', 'Whistleby', 'Bellington'],
+  karten: ['Mapsworth', 'Wanderby', 'Compassbury', 'Trailwick', 'Roamington', 'Atlasby', 'Islewick', 'Globesworth', 'Pathbury', 'Hillsby'],
+  zahlen: ['Countsworth', 'Sumbury', 'Tallywick', 'Digitsby', 'Plusington', 'Coinsbury', 'Ledgerwick', 'Mathsby', 'Pennywick', 'Tenworth'],
+  bibliothek: ['Booksworth', 'Inkbury', 'Pagewick', 'Quillsby', 'Scrollworth', 'Notesbury', 'Readington', 'Dustwick', 'Chapterby', 'Penworth'],
+  rest: ['Pebblesworth', 'Cobblewick', 'Graniteby', 'Boulderbury', 'Mossington', 'Flintworth', 'Gravelby', 'Quartzbury', 'Rubblewick', 'Stonesby', 'Crumbleby', 'Slateworth', 'Dustington', 'Marblewick'],
 };
-const ROLLEN = { koordinator: 'Bossi', beobachter: 'Späho' };
+const ROLLEN = { koordinator: 'Bossworth', beobachter: 'Watchbury' };
+const NACH = ['', '', ' II', ' III', ' IV', ' V']; // Namensvettern zählen wie Könige
 
 /** Liefert rufname(helfer). Derselbe Helfer behält seinen Namen, auch wenn sich seine Aufgabe ändert. */
 export function erstelleNamen() {
@@ -26,7 +27,7 @@ export function erstelleNamen() {
     const start = [...String(id)].reduce((h, z) => (h * 31 + z.charCodeAt(0)) >>> 0, 7) % topf.length;
     const reihe = [...topf.slice(start), ...topf.slice(0, start)];
     let neu = reihe.find((n) => !benutzt.has(n));
-    for (let i = 2; !neu; i += 1) neu = reihe.map((n) => `${n} ${i}`).find((n) => !benutzt.has(n));
+    for (let i = 2; !neu; i += 1) neu = reihe.map((n) => `${n}${NACH[i] ?? ` ${i}`}`).find((n) => !benutzt.has(n));
     vergeben.set(id, neu);
     benutzt.add(neu);
     return neu;

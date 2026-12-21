@@ -296,14 +296,21 @@ def menschenschiff(rnd):
 
 
 def kapsel(rnd):
-    """Botenkapsel: kantiger Zylinder mit Metallringen."""
+    """Botenkapsel wie im Film: schlichter Zylinder aus geflecktem Stein, eine Drehfuge, an den Enden ein Griff."""
     t, licht = Teil(), Teil()
-    profil(t, [(-0.62, 0), (-0.6, 0.2), (-0.5, 0.27), (-0.34, 0.27), (-0.34, 0.22)], [GRAU, WEISS, GOLD, DGRAU], 10, Matrix(), 0.05, rnd)
-    profil(licht, [(-0.34, 0.2), (0.34, 0.2)], [(1.0, 0.72, 0.38)], 10, Matrix(), 0.12, rnd)
-    profil(t, [(0.34, 0.22), (0.34, 0.27), (0.5, 0.27), (0.6, 0.2), (0.62, 0)], [DGRAU, GOLD, WEISS, GRAU], 10, Matrix(), 0.05, rnd)
-    for i in range(5):
-        w = i / 5 * TAU
-        stab(t, (-0.36, math.cos(w) * 0.235, math.sin(w) * 0.235), (0.36, math.cos(w) * 0.235, math.sin(w) * 0.235), 0.022, GOLD, 5)
+    bronze, erz, dunkel = (0.42, 0.29, 0.17), (0.30, 0.25, 0.21), (0.10, 0.08, 0.07)
+    s = 12
+    for x0, x1 in ((-0.74, -0.5), (-0.5, -0.24), (-0.24, 0.1), (0.16, 0.44), (0.44, 0.74)):
+        n = len(t.flaechen)
+        profil(t, [(x0, 0.23), (x1, 0.23)], [bronze], s, Matrix(), 0.1, rnd)
+        t.flaechen[n:] = [(p, f if rnd.random() < 0.65 else erz) for p, f in t.flaechen[n:]]
+    profil(t, [(0.1, 0.23), (0.115, 0.195)], [dunkel], s, Matrix(), 0, rnd)
+    profil(licht, [(0.115, 0.195), (0.145, 0.195)], [(1.0, 0.62, 0.28)], s, Matrix(), 0.05, rnd)
+    profil(t, [(0.145, 0.195), (0.16, 0.23)], [dunkel], s, Matrix(), 0, rnd)
+    for v in (-1, 1):
+        m = Matrix() if v > 0 else Euler((0, 0, TAU / 2)).to_matrix().to_4x4()
+        profil(t, [(0.74, 0.23), (0.8, 0.19), (0.8, 0.15), (0.74, 0.13), (0.74, 0.0)], [bronze, erz, dunkel, dunkel], s, m, 0.05, rnd)
+        stab(t, (v * 0.77, -0.15, 0), (v * 0.77, 0.15, 0), 0.028, bronze, 6)
     return t, licht
 
 
@@ -442,6 +449,12 @@ if __name__ == "__main__":
     teile["kapsel"], teile["kapselLicht"] = kapsel(random.Random(4))
     teile["beiboot"], teile["beibootLicht"] = beiboot(random.Random(9))
 
+    # Dasselbe Schiff groß: lässt sich im Menü gegen das Hauptschiff tauschen, die Kabine (x 3.8 bis 7.6) passt hinein
+    for quelle, name in (("beiboot", "schiff2"), ("beibootLicht", "schiff2Licht")):
+        gross = Teil()
+        gross.flaechen = [([v * 3.4 + Vector((2.8, 0, 0)) for v in p], f) for p, f in teile[quelle].flaechen]
+        teile[name] = gross
+
     ZIEL.write_text(
         "// Erzeugt von modelle/bauen.py in Blender. Nicht von Hand ändern.\nexport const MODELLE = {\n"
         + "".join(packe(t, n) for n, t in teile.items()) + "};\n", encoding="utf-8", newline="\n")
@@ -450,3 +463,4 @@ if __name__ == "__main__":
     zeige(sum((wesen_probe(teile, k, k * 1.75 - 1.75) for k in range(3)), []), "wesen.png", (0.4, -5.2, 1.5), (0, 0, 0.45), linse=42)
     zeige([(teile["schiff"], Matrix()), (teile["schiffLicht"], Matrix())], "schiff.png", (3, -30, 5), (-1, 0, 0), 1400, 760, 38)
     zeige([(teile["beiboot"], Matrix()), (teile["beibootLicht"], Matrix())], "beiboot.png", (3, -9, 2.5), (0, 0, 0), 900, 520, 45)
+    zeige([(teile["kapsel"], Matrix()), (teile["kapselLicht"], Matrix())], "kapsel.png", (1.3, -2.6, 0.9), (0, 0, 0), 700, 460, 45)

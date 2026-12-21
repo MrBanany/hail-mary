@@ -91,9 +91,39 @@ it('taucht beim Raumwechsel am neuen Platz auf', () => {
   assert.ok(w.gruppe.children[0].scale.x > 0.5);
 });
 
+it('steht nie auf dem Kopf und hebt keinen Ellbogen über den Panzer', () => {
+  const knie = holeModell('knie');
+  const oben = new THREE.Vector3();
+  const pruefe = (w, was) => {
+    const knies = [];
+    let koerper = null;
+    w.gruppe.traverse((o) => {
+      if (o.geometry === knie) knies.push(o);
+      if ([0, 1, 2].some((k) => o.geometry === holeModell(`koerper${k}`))) koerper = o;
+    });
+    for (let i = 0; i < 500; i += 1) {
+      w.aktualisiere(1 / 60, i / 60);
+      w.gruppe.updateMatrixWorld(true);
+      oben.setFromMatrixColumn(koerper.matrixWorld, 1).normalize();
+      assert.ok(oben.y > 0.8, `${was}: gekippt (${oben.y.toFixed(2)})`);
+      for (const k of knies) assert.ok(Math.hypot(k.position.x, k.position.z) > 0.26 || k.position.y < 0.75, `${was}: Knie über dem Panzer (${k.position.toArray().map((x) => x.toFixed(2))}, Bild ${i})`);
+    }
+  };
+  for (const [zustand, art, bereich = null] of POSEN) {
+    const w = erstelleWesen({ id: 'e', name: 'e', zustand, arbeitsArt: art });
+    w.setzeBereich(bereich);
+    pruefe(w, `${zustand}/${art}`);
+  }
+  for (const art of ['jonglieren', 'tanzen', 'fangen', 'stupsen', 'strecken', 'kratzen', 'gucken', 'trommeln', 'niesen', 'festhalten', 'graben', 'schreck']) {
+    const w = erstelleWesen({ id: 'e', name: 'e', zustand: 'arbeitet', arbeitsArt: 'tippen' });
+    w.spieleEinlage(art, 1);
+    pruefe(w, art);
+  }
+});
+
 it('steht nach jeder Einlage wieder richtig da', () => {
   const hand = holeModell('hand');
-  for (const art of ['jonglieren', 'tanzen', 'fangen', 'stupsen', 'strecken', 'kratzen', 'gucken', 'trommeln', 'niesen', 'umkippen', 'festhalten']) {
+  for (const art of ['jonglieren', 'tanzen', 'fangen', 'stupsen', 'strecken', 'kratzen', 'gucken', 'trommeln', 'niesen', 'festhalten']) {
     const w = erstelleWesen({ id: 'd', name: 'd', zustand: 'arbeitet', arbeitsArt: 'tippen' });
     const haende = [];
     w.gruppe.traverse((o) => o.geometry === hand && haende.push(o));

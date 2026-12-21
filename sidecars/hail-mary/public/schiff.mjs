@@ -382,6 +382,8 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
 
   /** Dicke Goldrippen: je sechs biegen sich in der Mitte um den oberen und den unteren Flügel. Der Spalt bleibt frei. */
   let rippenHoehe = 20;
+  let rippen = null;
+  let rippenAn = true;
   function baueRippen(innen, aussen) {
     rippenHoehe = aussen;
     const zufall = erstelleZufall(77);
@@ -416,7 +418,9 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     }
     const geo = merkeTemp(new THREE.BufferGeometry().setFromPoints(ecken));
     geo.computeVertexNormals();
-    huelleGruppe.add(new THREE.Mesh(geo, matGold));
+    rippen = new THREE.Mesh(geo, matGold);
+    rippen.visible = rippenAn;
+    huelleGruppe.add(rippen);
   }
 
   // --- Hauptschiff: fliegt frei neben dem Fadenschiff und steht für die Hauptsitzung ---
@@ -427,37 +431,60 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
   const hauptschiff = new THREE.Group();
   hauptschiff.name = 'hauptschiff';
   hauptschiff.scale.setScalar(SCHIFF_MASS);
-  hauptschiff.add(new THREE.Mesh(holeModell('schiff'), matModell), new THREE.Mesh(holeModell('schiffLicht'), matFenster));
+  // Zwei Modelle zur Wahl. duesen: [x, y, z, Radius], arm: von dort starten die Kapseln
+  const MODELLE = {
+    gross: { teile: ['schiff', 'schiffLicht'], duesen: [0, 1, 2].map((i) => [-13.4, Math.sin(Math.PI / 2 + i * Math.PI * 2 / 3) * 1.38, -Math.cos(Math.PI / 2 + i * Math.PI * 2 / 3) * 1.38, 0.62]), arm: [10.2, 3.35, 1.8] },
+    klein: { teile: ['schiff2', 'schiff2Licht'], duesen: [[-6, 3.81, 0, 0.8], [-6, -3.81, 0, 0.8]], arm: [7.5, 2.6, 0.6] },
+  };
+  // Triebwerksstrahl: hell an der Düse, läuft nach hinten in nichts aus
+  const strahlForm = merkeDauerhaft(new THREE.ConeGeometry(1, 1, 14, 6, true).rotateZ(Math.PI / 2).translate(-0.5, 0, 0));
+  const orte = strahlForm.attributes.position;
+  strahlForm.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: orte.count }, (_, i) => (1 + orte.getX(i)) ** 2).flatMap((h) => [h * 0.45, h * 0.7, h]), 3));
+  const matStrahl = merkeDauerhaft(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const rumpf = {};
+  for (const [name, m] of Object.entries(MODELLE)) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(holeModell(m.teile[0]), matModell), new THREE.Mesh(holeModell(m.teile[1]), matFenster));
+    g.userData.strahlen = m.duesen.map(([x, y, z, r]) => {
+      const s = new THREE.Mesh(strahlForm, matStrahl);
+      s.position.set(x, y, z);
+      s.userData.r = r;
+      s.raycast = () => {}; // nicht anklickbar
+      g.add(s);
+      return s;
+    });
+    rumpf[name] = g;
+  }
+  hauptschiff.add(rumpf.gross);
+  let modell = 'gross';
+  let antriebAn = true;
+  let antrieb = 1; // fährt weich hoch und herunter
   gruppe.add(hauptschiff);
   // Schein der Triebwerke und ein ruhiges Positionslicht am Greifarm
   const schub = new THREE.Sprite(merkeDauerhaft(new THREE.SpriteMaterial({ map: sternTextur, color: 0x8fc4ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })));
   schub.position.set(-13.4, 0, 0.6);
   schub.scale.set(3.6, 4.6, 1);
   const blinker = new THREE.Sprite(merkeDauerhaft(new THREE.SpriteMaterial({ map: sternTextur, color: 0xff8a5c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-  blinker.position.set(10.2, 3.35, 1.8);
+  blinker.position.set(...MODELLE.gross.arm);
   hauptschiff.add(schub, blinker);
 
   // --- Botenkapsel: trägt neue Aufträge schwerelos vom Hauptschiff hinüber ---
-  const FLUG_DAUER = 7;
-  const KAPSEL_ABSTAND = 1.1; // Sekunden zwischen zwei Würfen
-  const SPUR_PUNKTE = 24;
-  const matSpur = merkeDauerhaft(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const kapseln = []; // { koerper, spur, flug }
+  const KAPSEL_ABSTAND = 2.5; // Sekunden zwischen zwei Würfen
+  const matHauch = merkeDauerhaft(new THREE.SpriteMaterial({ map: sternTextur, color: 0xffb46a, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const kapseln = []; // { koerper, dreher, flug }
 
   function holeKapsel() {
     const frei = kapseln.find((k) => !k.flug);
     if (frei) return frei;
+    const dreher = new THREE.Group();
+    dreher.add(new THREE.Mesh(holeModell('kapsel'), matModell), new THREE.Mesh(holeModell('kapselLicht'), matFenster));
+    const hauch = new THREE.Sprite(matHauch); // damit man sie auch aus der Ferne findet
+    hauch.scale.setScalar(2.4);
     const koerper = new THREE.Group();
-    koerper.add(new THREE.Mesh(holeModell('kapsel'), matModell), new THREE.Mesh(holeModell('kapselLicht'), matFenster));
-    const form = merkeDauerhaft(new THREE.BufferGeometry());
-    form.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPUR_PUNKTE * 3), 3));
-    form.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: SPUR_PUNKTE }, (_, i) => (1 - i / SPUR_PUNKTE) ** 2).flatMap((h) => [h, h * 0.72, h * 0.42]), 3));
-    const spur = new THREE.Line(form, matSpur);
-    spur.frustumCulled = false;
+    koerper.add(dreher, hauch);
     koerper.visible = false;
-    spur.visible = false;
-    gruppe.add(koerper, spur);
-    const neu = { koerper, spur, flug: null };
+    gruppe.add(koerper);
+    const neu = { koerper, dreher, flug: null };
     kapseln.push(neu);
     return neu;
   }
@@ -471,35 +498,25 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
 
   function bewegeKapseln(dt) {
     for (const k of kapseln) {
-      const { flug, koerper, spur } = k;
+      const { flug, koerper, dreher } = k;
       if (!flug) continue;
       flug.zeit += dt;
       if (flug.zeit < 0) continue;
       const { ziel } = flug;
       if (!flug.bahn) {
         hauptschiff.updateMatrixWorld();
-        const start = flug.von?.clone() ?? hauptschiff.localToWorld(new THREE.Vector3(10.2, 3.35, 1.8)); // Spitze des Greifarms
-        flug.bahn = new THREE.CubicBezierCurve3(
-          start,
-          new THREE.Vector3(start.x + 1.5, start.y + 3, 5.5),
-          new THREE.Vector3(ziel.x + 3.5, ziel.y - 1, 5.5),
-          new THREE.Vector3(ziel.x, ziel.y, ziel.z ?? 1.2)
-        );
+        const start = flug.von?.clone() ?? hauptschiff.localToWorld(new THREE.Vector3(...MODELLE[modell].arm)); // Spitze des Greifarms
+        const ende = new THREE.Vector3(ziel.x, ziel.y, ziel.z ?? 1.2);
+        flug.bahn = new THREE.QuadraticBezierCurve3(start, start.clone().lerp(ende, 0.5).setZ(Math.max(start.z, ende.z) + 3.5), ende);
+        flug.dauer = THREE.MathUtils.clamp(start.distanceTo(ende) * 0.4, 6, 10);
       }
-      // Sanft anstoßen, gleiten, sanft gefangen werden
-      const weich = (p) => p * p * (3 - 2 * p);
-      const p = Math.min(1, flug.zeit / FLUG_DAUER);
-      flug.bahn.getPoint(weich(p), koerper.position);
-      koerper.rotation.set(flug.zeit * 0.5, flug.zeit * 0.32, 0.5 + flug.zeit * 0.42);
-      koerper.scale.setScalar(1.25 * Math.min(1, p * 12, (1 - p) * 14));
-      const punkte = spur.geometry.attributes.position;
-      for (let i = 0; i < SPUR_PUNKTE; i += 1) {
-        const q = flug.bahn.getPoint(weich(Math.max(0, p - i * 0.008)));
-        punkte.setXYZ(i, q.x, q.y, q.z);
-      }
-      punkte.needsUpdate = true;
+      // Wie im Film: einmal angestoßen gleitet sie ruhig geradeaus und dreht sich dabei langsam über die Enden
+      flug.bahn.v2.set(ziel.x, ziel.y, ziel.z ?? 1.2); // Schiffe schweben, das Ziel wandert ein wenig mit
+      const p = Math.min(1, flug.zeit / flug.dauer);
+      flug.bahn.getPoint(p + Math.sin(p * Math.PI * 2) * -0.05, koerper.position);
+      dreher.rotation.set(flug.zeit * 0.25, 0.35, 0.3 + flug.zeit * 0.85);
+      koerper.scale.setScalar(1.25 * Math.min(1, p * 14, (1 - p) * 14));
       koerper.visible = p < 1;
-      spur.visible = p < 1;
       if (p < 1) continue;
       k.flug = null;
       flug.angekommen();
@@ -559,6 +576,13 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
   // --- Ruhige Animation (Triebwerksglühen, dezentes Sternenfunkeln) ---
   function aktualisiere(dt, zeit, reduziert, ereignis = { art: null, staerke: 0 }) {
     bewegeKapseln(dt);
+    antrieb = reduziert ? Number(antriebAn) : antrieb + (Number(antriebAn) - antrieb) * (1 - Math.exp(-dt * 1.4));
+    matStrahl.opacity = 0.7 * antrieb;
+    for (const [i, s] of rumpf[modell].userData.strahlen.entries()) {
+      const flackern = reduziert ? 1 : 1 + Math.sin(zeit * 17 + i * 2) * 0.03 + Math.sin(zeit * 2.3 + i) * 0.07;
+      s.scale.set(Math.max(0.001, 7.5 * s.userData.r * antrieb * flackern), s.userData.r, s.userData.r);
+    }
+    schub.material.opacity = 0.5 * antrieb;
     wuchs.value = reduziert ? 1 : Math.min(1, wuchs.value + dt / 2.6);
     if (reduziert) return;
     zeitWert.value = zeit;
@@ -574,12 +598,27 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     matHintergrund.color.setRGB(0.55 + Math.sin(zeit / 60) * 0.09, 0.55, 0.55 + Math.sin(zeit / 85 + 2) * 0.12);
     const ton = EREIGNISSE[ereignis.art]?.hintergrund;
     if (ton) matHintergrund.color.lerp(tonFarbe.setRGB(...ton), ereignis.staerke);
-    schub.material.opacity = 0.5 + Math.sin(zeit * 2.1) * 0.08 + sturm * 0.35;
+    schub.material.opacity = (0.5 + Math.sin(zeit * 2.1) * 0.08 + sturm * 0.35) * antrieb;
     blinker.visible = (zeit * 0.5) % 1 < 0.35;
 
     // Sehr sanftes Sternenfunkeln im Hintergrund
     if (sternAkzentMaterial) {
       sternAkzentMaterial.opacity = 0.68 + Math.sin(zeit * 0.65) * 0.08;
+    }
+  }
+
+  /** Schalter aus dem Menü. was: ringe, antrieb oder modell (an = das kleine Schiff). */
+  function schalte(was, an) {
+    if (was === 'ringe') {
+      rippenAn = an;
+      if (rippen) rippen.visible = an;
+    } else if (was === 'antrieb') antriebAn = an;
+    else if (was === 'modell') {
+      modell = an ? 'klein' : 'gross';
+      hauptschiff.remove(...Object.values(rumpf));
+      hauptschiff.add(rumpf[modell]);
+      blinker.position.set(...MODELLE[modell].arm);
+      schub.position.x = MODELLE[modell].duesen[0][0];
     }
   }
 
@@ -602,6 +641,7 @@ export function erstelleSchiff(elternGruppe, optionen = {}) {
     gruppe,
     aktualisiereHuelle,
     setzeSparsam,
+    schalte,
     befall: befall.value,
     werfeKapsel,
     richteHintergrund,

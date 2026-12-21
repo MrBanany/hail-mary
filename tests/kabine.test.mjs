@@ -202,9 +202,9 @@ it('Rufnamen: Scripter heißen nach Scripting, jeder Name nur einmal, und er ble
   const rufname = erstelleNamen();
   const namen = Array.from({ length: 40 }, (_, i) => rufname({ id: `h${i}`, name: 'Türen', aufgabeVoll: 'Skript schreiben' }));
   assert.equal(new Set(namen).size, 40);
-  assert.ok(namen.includes('Skripty') && namen.includes('Bugsy'));
+  assert.ok(namen.includes('Scriptbury') && namen.includes('Bugsworth II'));
   assert.equal(rufname({ id: 'h0', name: 'ganz anders' }), namen[0]);
-  assert.equal(rufname({ id: 'c', rolle: 'koordinator' }), 'Bossi');
+  assert.equal(rufname({ id: 'c', rolle: 'koordinator' }), 'Bossworth');
   assert.ok(rufname({ id: 'x' }));
 });
 

@@ -130,6 +130,7 @@ const menue = erstelleMenue(document.body, {
   setzeZufall: bau.setzeZufall,
   starteEreignis: bau.starteEreignis,
   starteNotfall: bau.starteNotfall,
+  schalteSchiff: bau.schalteSchiff,
   stoppeEreignis: bau.stoppeEreignis,
   stoppeNotfall: bau.stoppeNotfall,
   rufeRocky() {
@@ -245,9 +246,12 @@ function gleicheSchilderAb(schilder, eintraege, beiKlick) {
   }
 }
 
-// Andere Sitzungen als kleine Schiffe nebenan. Reden sie miteinander, fliegt eine Kapsel hinüber.
+// Andere Sitzungen als kleine Schiffe nebenan. Sie bekommen ihren Auftrag als Kapsel, werfen das Ergebnis zurück,
+// und auch wenn sie miteinander reden, fliegt eine hinüber.
 const bootSchilder = new Map();
 const letzterFunk = new Map();
+const bootStand = new Map(); // id -> letzter Zustand, 'neu' wartet noch auf seinen Auftrag
+let ersteListe = true;
 function zeigeBoot(id) {
   waehleWesen(null);
   let ort = { x: 0, y: 0, z: 0 };
@@ -265,12 +269,23 @@ function aktualisiereBegleiter(liste, funk) {
     letzterFunk.set(id, stand);
     return neu && !bewegungReduziert;
   };
-  const erstes = bau.begleiter.schiffe.get(liste[0]?.id)?.gruppe.position;
-  if (funkt('', funk) && erstes) bau.werfeKapsel(erstes.clone(), () => {});
+  const hin = (boot) => bau.werfeKapsel(boot.gruppe.position, () => {});
+  const zurueck = (boot) => bau.werfeKapsel(bau.hauptschiff.position, () => {}, boot.gruppe.position);
+  const erstes = bau.begleiter.schiffe.get(liste[0]?.id);
+  if (funkt('', funk) && erstes?.phase === 'bleibt') hin(erstes);
+  for (const id of bootStand.keys()) if (!liste.some((n) => n.id === id)) bootStand.delete(id);
   for (const n of liste) {
     const boot = bau.begleiter.schiffe.get(n.id);
-    if (funkt(n.id, n.funk) && boot) bau.werfeKapsel(bau.hauptschiff.position.clone(), () => {}, boot.gruppe.position);
+    const geredet = funkt(n.id, n.funk);
+    const vorher = bootStand.get(n.id) ?? (ersteListe ? n.zustand : 'neu');
+    bootStand.set(n.id, n.zustand);
+    if (!boot || bewegungReduziert) continue;
+    if (vorher === 'neu') {
+      if (boot.phase === 'bleibt') hin(boot);
+      else bootStand.set(n.id, 'neu'); // erst ankommen lassen
+    } else if (geredet || (vorher === 'arbeitet' && n.zustand === 'wartet')) zurueck(boot);
   }
+  ersteListe = false;
 }
 
 // Astronaut und Rocky gehen ab und zu durch die Station
@@ -493,11 +508,11 @@ function schickeAuftrag(textKurz, an = null) {
 }
 
 // Zwischendurch passiert etwas Lustiges: jonglieren, tanzen oder Faust an Faust mit dem Nachbarn
-const FREIZEIT = ['jonglieren', 'tanzen', 'trommeln', 'umkippen', 'gucken', 'strecken', 'niesen'];
+const FREIZEIT = ['jonglieren', 'tanzen', 'trommeln', 'gucken', 'strecken', 'niesen'];
 const ZWISCHENDURCH = ['kratzen', 'strecken', 'gucken', 'niesen']; // bei der Arbeit nur kurz
 const IM_SCHLAF = ['strecken', 'kratzen'];
 const eineAus = (liste) => liste[Math.floor(Math.random() * liste.length)];
-const festeEinlage = new URLSearchParams(window.location.search).get('einlage'); // zum Ansehen, z. B. ?einlage=umkippen
+const festeEinlage = new URLSearchParams(window.location.search).get('einlage'); // zum Ansehen, z. B. ?einlage=tanzen
 let naechsteEinlage = 4;
 function planeEinlage() {
   if (bewegungReduziert || gesamtZeit < naechsteEinlage) return;
@@ -521,8 +536,8 @@ function planeEinlage() {
   const art = eineAus({ fertig: FREIZEIT, wartet: IM_SCHLAF }[eins.daten.zustand] ?? ZWISCHENDURCH);
   const seite = Math.random() < 0.5 ? 1 : -1;
   eins.wesen.spieleEinlage(art, seite);
-  // Kippt einer um oder niest, schaut der Nachbar rüber
-  if (nachbar && !schlaeft(nachbar) && (art === 'umkippen' || art === 'niesen')) nachbar.wesen.spieleEinlage('gucken', Math.sign(x - nachbar.wesen.gruppe.position.x));
+  // Niest einer, schaut der Nachbar rüber
+  if (nachbar && !schlaeft(nachbar) && art === 'niesen') nachbar.wesen.spieleEinlage('gucken', Math.sign(x - nachbar.wesen.gruppe.position.x));
 }
 
 // Draußen kommt ein Sturm: Alle halten sich fest. Fliegt etwas vorbei, schauen sie hinaus.
@@ -563,6 +578,11 @@ function aktualisiereEffekte(dt) {
   rocky.aura += ((rocky.gruppe.visible ? (nah ? 0.8 : 0.25) : 0) - rocky.aura) * (1 - Math.exp(-dt * 2.5));
   if (rocky.aura > 0.02) gluehende.push({ x, y: y - 0.05, z: z - 0.35, mass: 0.68, glut: rocky.aura * 0.4 });
   effekte.aktualisiere(dt, gesamtZeit, gluehende);
+  if (zeige === 'kapsel' && gesamtZeit > 5 && (gesamtZeit + 3) % 9 < dt) {
+    const boot = bau.begleiter.schiffe.values().next().value;
+    if (boot && gesamtZeit % 18 > 9) bau.werfeKapsel(bau.hauptschiff.position, () => {}, boot.gruppe.position);
+    else if (boot) bau.werfeKapsel(boot.gruppe.position, () => {});
+  }
   if (zeige === 'buddeln' && gesamtZeit > 3 && gesamtZeit % 8 < dt) bau.buddleAlles();
 }
 

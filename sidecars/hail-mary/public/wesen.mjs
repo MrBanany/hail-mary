@@ -147,7 +147,7 @@ const ACHSE_Z = new THREE.Vector3(0, 0, 1);
 const WESEN_TOENUNG = [0xffe8c8, 0xc6d6e8, 0xf2c4a6, 0xc6dabf, 0xe6c4cc, 0xd2cae6];
 
 const EINLAGE_DAUER = {
-  jonglieren: 5.5, tanzen: 5, fangen: 1.8, stupsen: 2.2, strecken: 3.4, kratzen: 2.8, gucken: 4.2, trommeln: 3.6, niesen: 2.6, umkippen: 5.2, festhalten: 6, graben: 3.6, schreck: 1.5,
+  jonglieren: 5.5, tanzen: 5, fangen: 1.8, stupsen: 2.2, strecken: 3.4, kratzen: 2.8, gucken: 4.2, trommeln: 3.6, niesen: 2.6, festhalten: 6, graben: 3.6, schreck: 1.5,
 };
 
 export function erstelleWesen(daten = {}) {
@@ -472,7 +472,9 @@ export function erstelleWesen(daten = {}) {
     const alpha = Math.acos(cosAlpha);
 
     // Knie knickt kompakt nach oben-außen (freundliche Krabben-/Handwerker-Haltung)
-    tmpPole.set(bein.dirX * 0.35, 1, bein.dirZ * 0.35).normalize();
+    // Ist die Hand über der Schulter, zeigt der Ellbogen seitlich nach außen statt über den Panzer
+    const hoch = clamp((tmpGelenk.y - tmpHip.y + 0.25) / 0.4, 0, 1);
+    tmpPole.set(bein.dirX * (0.35 + hoch * 0.6), 1 - hoch * 1.2, bein.dirZ * (0.35 - hoch * 0.95)).normalize();
     tmpSide.crossVectors(tmpDir, tmpPole);
     if (tmpSide.lengthSq() < 0.0001) {
       tmpSide.set(-bein.dirZ, 0, bein.dirX).normalize();
@@ -845,19 +847,6 @@ export function erstelleWesen(daten = {}) {
         mesh.visible = flug > 0 && flug < 0.7;
         mesh.position.set((i ? -1 : 1) * flug * 0.4, 0.55 + flug * 0.9 - flug * flug * 2, 0.45 + flug * 1.3);
         mesh.scale.setScalar(0.8);
-      }
-    } else if (art === 'umkippen') {
-      // Kippt um, strampelt wie ein Käfer auf dem Rücken und rollt sich wieder auf
-      const um = clamp((z - 0.3) / 0.7, 0, 1);
-      const auf = clamp((z - dauer + 1) / 0.8, 0, 1);
-      const lage = um * um * (3 - 2 * um) - auf * auf * (3 - 2 * auf);
-      modellGruppe.rotation.z = -seite * lage * Math.PI;
-      huepf = Math.sin((lage * Math.PI) / 2) * 0.98;
-      stelleKoerper(0, koerperRuheY, 0, 0, Math.sin(z * 5) * 0.1 * lage);
-      for (const b of beine) {
-        const strampel = Math.sin(z * 8 + b.index * 2.5) * 0.14 * lage;
-        const weite = 1 - lage * 0.1;
-        stelleHand(b, b.ruheFussLokal.x * weite + strampel, 0.03 + Math.abs(strampel) * 0.9, b.ruheFussLokal.z * weite);
       }
     } else if (art === 'graben') {
       // Schaufelt abwechselnd mit beiden Händen, Steinchen fliegen über den Rücken

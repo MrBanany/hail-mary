@@ -13,10 +13,10 @@ Läuft mit **Google Antigravity** (Swarms) und **Claude Code** (Subagenten).
 - Zeigt, wer gerade arbeitet, wartet oder fertig ist.
 - Klick auf ein Wesen: was es gerade macht, was davor war und was es geschafft hat.
 - Jedes Team bekommt eine passende Höhle, zum Beispiel für Musik, Bilder oder Technik.
-- Neue Aufträge fliegen als Kapsel vom Hauptschiff hinüber.
-- Jeder Helfer bekommt einen Rufnamen, der zu seiner Arbeit passt, zum Beispiel Skripty, Klecksi oder Lesi.
+- Neue Aufträge gleiten als Kapsel vom Hauptschiff hinüber. Auch die Schiffe untereinander schicken sich Kapseln.
+- Jeder Helfer bekommt einen Rufnamen, der zu seiner Arbeit passt, altmodisch englisch: zum Beispiel Bugsworth, Pixelworth oder Quillsby.
 - Der Astronaut geht durch die Station und schaut zu. Rocky ist der Aufseher und lässt ab und zu seine Peitsche knallen. Klick auf einen von beiden, dann geht die Kamera mit. Noch ein Klick, und du siehst wieder alles.
-- Draußen passiert ab und zu etwas: Stürme, kleine Notfälle, Badeenten. Unten rechts unter „Ereignisse“ wählst du selbst, lässt es dem Zufall oder stellst Ruhe ein. Nochmal antippen schaltet ein Ereignis wieder aus.
+- Draußen passiert ab und zu etwas: Stürme, kleine Notfälle, Badeenten. Unten rechts unter „Steuerung“ wählst du selbst, lässt es dem Zufall oder stellst Ruhe ein. Nochmal antippen schaltet ein Ereignis wieder aus. Dort schaltest du auch die Goldringe und den Antrieb oder tauschst das Hauptschiff gegen ein kleineres.
 - Arbeitest du in Claude Code in mehreren Sitzungen gleichzeitig, fliegen die anderen als kleine Schiffe nebenher. Sind sie fertig, fliegen sie davon.
 - Die Wesen tippen, hämmern, schrauben, sägen, schreiben oder bauen, passend zu ihrem Raum.
 
