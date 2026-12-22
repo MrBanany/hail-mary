@@ -10,7 +10,7 @@ Dieses Dokument legt das KI-unabhängige Datenformat, die HTTP-Endpunkte, die Qu
 - **Nur lokal**: Der Server hört ausschließlich auf `127.0.0.1`.
 - **Nur reiner Text**: Alle Texte (Titel, Aufgaben, Pinnwand-Nachrichten) sind reiner Text, niemals HTML. Das Frontend nutzt ausschließlich `textContent`.
 - **Keine externen URLs zur Laufzeit**: Three.js liegt unter `public/vendor/` und steckt im Paket `hail-mary.js`.
-- **Obergrenze**: Maximal **40 Helfer** im Zustand (priorisiert: Koordinator, arbeitend, fertig, wartend, gestoppt).
+- **Obergrenze**: Maximal **160 Helfer** im Zustand (priorisiert: Koordinator, arbeitend, fertig, wartend, gestoppt).
 
 ---
 

@@ -76,11 +76,11 @@ describe('Beispiel-Quelle (testdaten/)', () => {
     assert.equal(daten.ereignis, null);
   });
 
-  it('begrenzt Helfer auf maximal 20 und behält den Koordinator', () => {
+  it('begrenzt Helfer auf maximal 160 und behält den Koordinator', () => {
     const members = {
       coordinator: { role: 'coordinator', phase: 'RUNNING', wake_mode: 'mentions', killed: false },
     };
-    for (let i = 1; i <= 50; i++) {
+    for (let i = 1; i <= 200; i++) {
       members[`helfer-${i}`] = {
         role: 'worker',
         phase: 'RUNNING',
@@ -93,7 +93,7 @@ describe('Beispiel-Quelle (testdaten/)', () => {
       membersData: { title: 'Großer Schwarm', members },
     });
     assert.equal(daten.helfer.length, MAX_HELFER);
-    assert.equal(daten.helfer.length, 40);
+    assert.equal(daten.helfer.length, 160);
     assert.equal(daten.helfer[0].id, 'coordinator');
   });
 });

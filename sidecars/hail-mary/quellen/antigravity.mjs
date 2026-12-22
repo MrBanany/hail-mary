@@ -24,7 +24,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
 
 export const LEER_TEXT = 'Tippe /swarm, dann geht es los.';
-export const MAX_HELFER = 40;
+export const MAX_HELFER = 160;
 
 const ID_RE = /^[0-9a-f-]{8,}$/i;
 const LANGE_ID_RE = /^v\d(\/[\w.@-]{1,255}){3,4}$/;

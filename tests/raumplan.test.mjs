@@ -11,7 +11,7 @@ const schwarm = (teams, proTeam) =>
 
 it('wächst mit den Helfern, ohne dass sich Räume überlappen oder abgeschnitten sind', () => {
   const breiten = new Map();
-  for (const [teams, proTeam] of [[0, 0], [1, 1], [4, 2], [7, 2], [1, 13], [6, 4], [1, 39], [8, 5], [39, 1]]) {
+  for (const [teams, proTeam] of [[0, 0], [1, 1], [4, 2], [7, 2], [1, 13], [6, 4], [1, 39], [8, 5], [39, 1], [6, 26], [159, 1]]) {
     const fall = `${teams} Teams mit ${proTeam}`;
     const { raeume, verbindungen, zuordnung } = planeRaeume(schwarm(teams, proTeam));
     assert.equal(new Set(raeume.map((r) => r.id)).size, raeume.length, fall);
@@ -51,7 +51,7 @@ it('gibt jedem Team den Raum, der zu seiner Aufgabe passt', () => {
 
 it('Bauplan: riesiges, langes Schiff, jede Höhle ist klein und liegt ganz in einem Flügel, der Spalt bleibt frei', () => {
   const laengen = [];
-  for (const [teams, proTeam] of [[0, 0], [4, 2], [8, 5]]) {
+  for (const [teams, proTeam] of [[0, 0], [4, 2], [8, 5], [6, 26]]) {
     const plan = planeRaeume(schwarm(teams, proTeam));
     const feld = erstelleFeld(plan);
     assert.ok(feld.spitze > feld.dicke * 2.5, 'lang und flach');
@@ -67,7 +67,7 @@ it('Bauplan: riesiges, langes Schiff, jede Höhle ist klein und liegt ganz in ei
     assert.ok(y > feld.spalt(x) + 1.5 && y < feld.huelle(x) - 1.5, 'die Mikroben fressen im Flügel');
     laengen.push(feld.spitze);
   }
-  assert.ok(laengen[0] < laengen[1] && laengen[1] < laengen[2]);
+  assert.ok(laengen[0] < laengen[1] && laengen[1] < laengen[2] && laengen[2] < laengen[3]);
 });
 
 it('Aura glüht nur bei Arbeit und kühlt ab, das Feuerwerk geht von selbst aus', () => {

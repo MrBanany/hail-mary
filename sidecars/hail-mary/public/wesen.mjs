@@ -114,6 +114,14 @@ function verformeFelsGeometrie(geo, staerke, rand) {
 const kugelForm = new THREE.IcosahedronGeometry(KUGEL_RADIUS, 1);
 const KUGEL_WESEN = 0.8; // Größe des Wesens in der Kugel
 const kugelKanten = new THREE.EdgesGeometry(kugelForm, 1);
+const NUR_LAGE = 31; // Ebene, die keine Kamera zeichnet
+const gliedFormen = new Map();
+/** Eigene Kopie der Form, damit die gezeichneten Beine nicht mit den einzelnen Teilen verwechselt werden. */
+function gliedForm(name) {
+  if (!gliedFormen.has(name)) gliedFormen.set(name, holeModell(name).clone());
+  return gliedFormen.get(name);
+}
+
 const kugelGlas = new THREE.MeshStandardMaterial({
   color: 0xffe6c2,
   emissive: 0x4a3018,
@@ -390,6 +398,26 @@ export function erstelleWesen(daten = {}) {
       unterMesh,
       fussMesh,
     });
+  }
+
+  // Die 25 Teile der Beine zeichnen sich in vier Aufrufen statt in 25. Die einzelnen Teile bleiben unsichtbar
+  // im Baum und geben nur ihre Lage vor.
+  const glieder = [['knie', ['hueftMesh', 'knieMesh']], ['ober', ['oberMesh']], ['unter', ['unterMesh']], ['hand', ['fussMesh']]].map(([modell, felder]) => {
+    const teile = beine.flatMap((b) => felder.map((f) => b[f]));
+    for (const t of teile) t.layers.set(NUR_LAGE);
+    const mesh = new THREE.InstancedMesh(gliedForm(modell), steinMat, teile.length);
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 2.4); // fest, sonst gälte die Pose vom ersten Bild
+    modellGruppe.add(mesh);
+    return { mesh, teile };
+  });
+  function zeichneGlieder() {
+    for (const { mesh, teile } of glieder) {
+      teile.forEach((t, i) => {
+        t.updateMatrix();
+        mesh.setMatrixAt(i, t.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   // Temporäre Vektoren für IK (vermeidet Garbage Collection im Render-Loop)
@@ -964,6 +992,11 @@ export function erstelleWesen(daten = {}) {
   // FRAME-UPDATE (max. 30 FPS freundlich, bis 20 Wesen, respektiert reduziert)
   // =========================================================================
   function aktualisiere(dt, zeit, reduziert = false) {
+    bewege(dt, zeit, reduziert);
+    zeichneGlieder();
+  }
+
+  function bewege(dt, zeit, reduziert) {
     const delta = clamp(Number(dt) || 0, 0, 0.1);
     const t = Number(zeit) || 0;
     const phaseOffset = (seed % 100) * 0.17;
@@ -1491,6 +1524,7 @@ export function erstelleWesen(daten = {}) {
   }
 
   function entsorge() {
+    for (const { mesh } of glieder) mesh.dispose();
     laufPfad = null;
     onPfadFertig = null;
     onAufhaengFertig = null;

@@ -3,8 +3,8 @@ import * as THREE from './vendor/three.module.min.js';
 // Zwei leise Zeichen, wie es läuft: eine Aura wie sanfte Flammen, wenn jemand angestrengt arbeitet,
 // und ein winziges Feuerwerk im Raum, wenn eine Aufgabe fertig ist.
 
-const MAX_AUREN = 48;
-const FUNKEN = 24 * 40; // auch wenn alle gleichzeitig fertig werden
+const MAX_AUREN = 160;
+const FUNKEN = 24 * 60; // auch wenn alle gleichzeitig fertig werden
 const PRO_FEUERWERK = 24;
 const DAUER = 1.8;
 

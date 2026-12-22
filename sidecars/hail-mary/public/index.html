@@ -20,11 +20,21 @@
       <div id="status-leiste" aria-live="polite"></div>
     </div>
     <div id="kopf-rechts">
+      <button id="btn-aufgaben" type="button" title="Zeigt, woran überall gearbeitet wird">Aufgaben</button>
       <button id="btn-alles" type="button" title="Gesamtes Raumschiff zeigen (Doppelklick)">Alles zeigen</button>
     </div>
   </header>
 
   <ul id="arbeitsliste" aria-label="Wer woran arbeitet"></ul>
+
+  <section id="aufgabentafel" class="verborgen" aria-label="Aufgabentafel">
+    <header>
+      <h2>Woran gearbeitet wird</h2>
+      <p class="tafel-stand"></p>
+      <button class="tafel-zu" type="button" aria-label="Schließen">×</button>
+    </header>
+    <ul class="tafel-karten"></ul>
+  </section>
 
   <section id="leer-banner" class="verborgen" aria-live="polite">
     <p id="leer-text">Tippe /swarm, dann geht es los.</p>

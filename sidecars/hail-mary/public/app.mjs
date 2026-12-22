@@ -11,18 +11,19 @@ import { erstelleNamen } from './namen.mjs';
 const rufname = erstelleNamen();
 import * as THREE from './vendor/three.module.min.js';
 import { erstelleBau } from './bau.mjs';
+import { erstelleAufgabentafel } from './aufgabentafel.mjs';
 import { erstelleWesen } from './wesen.mjs';
 
 // 60 bis 75 Bilder pro Sekunde, auch auf Bildschirmen mit 120 oder 144 Hz gleichmäßig.
 const MIN_FRAME_ABSTAND_MS = 13;
 const POLL_INTERVALL_MS = 1500;
-const MAX_WESEN = 40;
+const MAX_WESEN = 160;
 const SCHLAEFER_ID = '__leer_schlaefer__';
 
 const RAUM_NAMEN = {
   koordinator: 'Kommandoraum',
   schlafhoehle: 'Schlafraum',
-  pinnwand: 'Pinnwand',
+  pinnwand: 'Aufgabentafel',
 };
 
 const ZUSTAND_TEXT = {
@@ -471,7 +472,7 @@ for (const art of ['pointermove', 'pointerdown', 'wheel', 'keydown']) {
   }, { passive: true });
 }
 function pruefeKino() {
-  if (gesamtZeit - letzteEingabe < 10 || ausgewaehlteId) return;
+  if (gesamtZeit - letzteEingabe < 10 || ausgewaehlteId || aufgabentafel.offen()) return;
   document.body.classList.add('kino');
   bau.setzeKino(true);
 }
@@ -827,6 +828,7 @@ function verarbeiteZustand(daten) {
   letzterZustand = daten;
   versteckeFehler();
   aktualisiereKopfzeile(daten);
+  aufgabentafel.setze(daten);
   aktualisiereBegleiter(Array.isArray(daten.nachbarn) ? daten.nachbarn : [], daten.funk);
   aktualisiereCrew(Array.isArray(daten.subagenten) ? daten.subagenten : [], daten.helfer?.find((h) => h.rolle === 'koordinator'));
 
@@ -1020,12 +1022,38 @@ canvas.addEventListener('pointerup', (ev) => {
   } else if (raycaster.intersectObject(bau.hauptschiff, true).length) {
     waehleWesen(null);
     zeigeKabine();
+  } else {
+    const { origin, direction } = raycaster.ray;
+    const weit = -origin.z / direction.z;
+    const raum = tafelRaumBei(origin.x + direction.x * weit, origin.y + direction.y * weit);
+    if (raum) {
+      waehleWesen(null);
+      bau.fokussierePunkt({ x: raum.cx, y: raum.cy - 0.45 });
+    }
   }
 });
 
 canvas.addEventListener('dblclick', () => {
   waehleWesen(null);
 });
+
+const aufgabentafel = erstelleAufgabentafel(document.getElementById('aufgabentafel'), { beiKlick: waehleWesen, beiZu: () => bau.zeigeAlles() });
+document.getElementById('btn-aufgaben').addEventListener('click', () => aufgabentafel.schalte());
+
+/** Der Raum mit der Aufgabentafel, wenn der Punkt (Ebene des Schiffs) darin liegt. */
+function tafelRaumBei(x, y) {
+  const r = bau.holeRaum('pinnwand');
+  return r && Math.abs(x - r.cx) < r.breite / 2 && Math.abs(y - r.cy) < r.hoehe / 2 + 0.4 ? r : null;
+}
+
+/** Nah herangezoomt und der Raum liegt gut im Bild. Er muss nicht genau in der Mitte sein, gezoomt wird zum Mauszeiger. */
+function istNahAnTafel() {
+  const { x, y, z } = camera.position;
+  const r = bau.holeRaum('pinnwand');
+  if (!r || z > 17) return false;
+  const halb = z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.7;
+  return Math.abs(r.cx - x) < Math.min(halb * camera.aspect, r.breite * 0.8) && Math.abs(r.cy - y) < halb;
+}
 
 btnAllesEl.addEventListener('click', () => {
   waehleWesen(null);
@@ -1037,7 +1065,8 @@ detailSchliessenEl.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && ausgewaehlteId) {
+  if (ev.key === 'Escape' && aufgabentafel.offen()) aufgabentafel.schliesseVonHand();
+  else if (ev.key === 'Escape' && ausgewaehlteId) {
     waehleWesen(null);
     bau.zeigeAlles();
   }
@@ -1238,6 +1267,27 @@ function stoppePolling() {
   }
 }
 
+// Bei sehr vielen Helfern bewegt sich, wer winzig oder nicht im Bild ist, nur in jedem dritten Bild
+const VIELE = 40;
+let bildNr = 0;
+function bewegeWesen(dt) {
+  bildNr += 1;
+  const halbeHoehe = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + 3;
+  const halbeBreite = halbeHoehe * camera.aspect;
+  let i = 0;
+  for (const e of wesenMap.values()) {
+    i += 1;
+    const { x, y } = e.wesen.gruppe.position;
+    const nebenbei = wesenMap.size > VIELE
+      && (camera.position.z > 60 || Math.abs(x - camera.position.x) > halbeBreite || Math.abs(y - camera.position.y) > halbeHoehe);
+    e.schirm.aktualisiere(gesamtZeit, bewegungReduziert, nebenbei);
+    e.offeneZeit = (e.offeneZeit || 0) + dt;
+    if (nebenbei && (bildNr + i) % 3) continue;
+    e.wesen.aktualisiere(e.offeneZeit, gesamtZeit, bewegungReduziert);
+    e.offeneZeit = 0;
+  }
+}
+
 // Render-Loop: pausiert wenn document.hidden
 let rafId = null;
 let letzterFrameMs = 0;
@@ -1279,10 +1329,8 @@ function schleife(jetztMs) {
   planeEinlage();
   planeWege();
   pruefeKino();
-  for (const eintrag of wesenMap.values()) {
-    eintrag.schirm.aktualisiere(gesamtZeit, bewegungReduziert);
-    eintrag.wesen.aktualisiere(dt, gesamtZeit, bewegungReduziert);
-  }
+  aufgabentafel.pruefe(!ausgewaehlteId && !kabine.istOffen() && istNahAnTafel());
+  bewegeWesen(dt);
   if (leerSchlaefer) {
     leerSchlaefer.aktualisiere(dt, gesamtZeit, bewegungReduziert);
   }

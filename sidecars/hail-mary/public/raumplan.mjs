@@ -75,10 +75,12 @@ export function planeRaeume(gruppen = []) {
   const raeume = [
     raum('koordinator', 'Kommandoraum', 'Koordination & Übersicht', 'koordinator', 0, 0),
     raum('schlafhoehle', 'Schlafraum', 'Nester für Wartende', 'schlafhoehle', -SCHRITT / 2, -1),
-    raum('pinnwand', 'Pinnwand', 'Nachrichten & Zettel', 'pinnwand', SCHRITT / 2, -1),
+    raum('pinnwand', 'Aufgabentafel', 'Woran gearbeitet wird', 'pinnwand', SCHRITT / 2, -1),
   ];
-  if (gesamt >= 16) raeume.push(raum('schlafhoehle#2', 'Schlafraum 2', '', 'schlafhoehle', -SCHRITT * 1.5, -1));
-  if (gesamt >= 30) raeume.push(raum('schlafhoehle#3', 'Schlafraum 3', '', 'schlafhoehle', SCHRITT * 1.5, -1));
+  // Weitere Schlafräume abwechselnd links und rechts davon
+  [16, 30, 60, 90, 120, 150].forEach((ab, i) => {
+    if (gesamt >= ab) raeume.push(raum(`schlafhoehle#${i + 2}`, `Schlafraum ${i + 2}`, '', 'schlafhoehle', (i % 2 ? 1 : -1) * SCHRITT * (1.5 + (i >> 1)), -1));
+  });
 
   const besetzt = new Set(raeume.map((r) => `${r.cx}|${r.reihe}`));
   kernPlaetze(teile.length, besetzt).forEach((p, i) => {

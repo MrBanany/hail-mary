@@ -39,10 +39,12 @@ export function erstelleTafel() {
   const flaeche = new THREE.Mesh(formen[1], bild);
   flaeche.position.z = 0.03;
   gruppe.add(new THREE.Mesh(formen[0], gold), flaeche);
+  const faeden = new THREE.Group();
+  gruppe.add(faeden);
   for (const x of [-0.8, 0.8]) {
     const faden = new THREE.Mesh(formen[2], gold);
     faden.position.set(x, 0.82, -0.02);
-    gruppe.add(faden);
+    faeden.add(faden);
   }
 
   let name = '';
@@ -92,8 +94,10 @@ export function erstelleTafel() {
       zustand = neuerZustand;
       naechstes = 0;
     },
-    aktualisiere(t, reduziert) {
-      if (!gruppe.visible || t < naechstes) return;
+    /** nebenbei: zu klein oder nicht im Bild. Dann nur neu malen, wenn sich der Text geändert hat. */
+    aktualisiere(t, reduziert, nebenbei = false) {
+      faeden.visible = !nebenbei;
+      if (!gruppe.visible || t < naechstes || (nebenbei && naechstes)) return;
       male(reduziert ? 2 : t);
       // Viermal je Sekunde reicht, eine fertige Tafel steht still
       naechstes = reduziert || zustand !== 'arbeitet' ? Infinity : t + 0.25;

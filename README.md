@@ -11,6 +11,7 @@ Läuft mit **Google Antigravity** (Swarms) und **Claude Code** (Subagenten).
 ## Was es kann
 
 - Zeigt, wer gerade arbeitet, wartet oder fertig ist.
+- Aufgabentafel: Zoom auf den Raum „Aufgabentafel“ oder klick oben auf „Aufgaben“. Dort steht groß, woran in jeder Sitzung gerade gearbeitet wird.
 - Klick auf ein Wesen: was es gerade macht, was davor war und was es geschafft hat.
 - Jedes Team bekommt eine passende Höhle, zum Beispiel für Musik, Bilder oder Technik.
 - Neue Aufträge gleiten als Kapsel vom Hauptschiff hinüber. Auch die Schiffe untereinander schicken sich Kapseln.
